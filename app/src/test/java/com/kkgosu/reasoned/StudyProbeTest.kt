@@ -110,4 +110,38 @@ class StudyProbeTest {
         }
         assertEquals(1, calls)
     }
+
+    @Test fun eachCapabilityCanBeTestedAloneWithoutLeakingImages() = runBlocking {
+        val source = sample()
+        for (plan in listOf(true, false)) for (check in StudyProbe.Check.entries) {
+            val request = StudyProbe.diagnostic(source, ProbeRehearsal.MODEL, check)
+            val content = request.getJSONArray("input").getJSONObject(0).getJSONArray("content")
+            assertEquals(if (check.image) 2 else 1, content.length())
+            assertEquals(if (check.tool) 1 else 0, request.getJSONArray("tools").length())
+            assertFalse(request.toString().contains(source.code))
+            val provider = ProbeRehearsal.provider(source, plan, check)
+            val result = StudyProbe.run(source, ProbeRehearsal.MODEL, plan, provider, check)
+            assertEquals(when (check) {
+                StudyProbe.Check.TEXT -> StudyProbe.ECHO
+                StudyProbe.Check.IMAGE -> source.code
+                StudyProbe.Check.TOOL -> StudyProbe.ECHO_TOOL
+                StudyProbe.Check.STUDY -> StudyProbe.hints["direction"]
+            }, result)
+        }
+    }
+
+    @Test fun onlyMatchingStreamAndFinalMessageCountAsTextSuccess() {
+        val provider = ModelProvider { _, _ ->
+            readResponseStream(Buffer().writeUtf8(
+                ProbeRehearsal.stream(sample(), true, StudyProbe.Check.TEXT))) {}
+        }
+        blocked("probe_stream") {
+            runBlocking { StudyProbe.run(sample(), "example", true, provider, StudyProbe.Check.TEXT) }
+        }
+    }
+
+    @Test fun hiddenToolProseCannotBeReclassifiedAsAValidHint() {
+        val provider = ModelProvider { _, delta -> delta("secret"); reply() }
+        blocked("probe_tool") { runBlocking { StudyProbe.run(sample(), "example", true, provider) } }
+    }
 }
