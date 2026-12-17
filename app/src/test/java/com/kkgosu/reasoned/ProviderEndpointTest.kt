@@ -84,7 +84,7 @@ class ProviderEndpointTest {
             sent.request.url.toString(),
         )
         assertEquals(USER_AGENT, sent.request.header("User-Agent"))
-        assertEquals("Reasoned", sent.request.header("x-opencode-client"))
+        assertEquals("StudySteps M0", sent.request.header("x-opencode-client"))
         assertNull(sent.request.header(SESSION_HEADER))
         assertEquals("Bearer $KEY", sent.request.header("Authorization"))
     }
@@ -142,12 +142,12 @@ class ProviderEndpointTest {
         )
         assertEquals(
             "${provider.id} opencode client",
-            if (provider.id in OPENCODE) "Reasoned" else null,
+            if (provider.id in OPENCODE) "StudySteps M0" else null,
             sent.request.header("x-opencode-client"),
         )
         assertEquals(
             "${provider.id} billing origin",
-            if (provider.id == "nvidia") "Reasoned" else null,
+            if (provider.id == "nvidia") "StudySteps M0" else null,
             sent.request.header("X-BILLING-INVOKE-ORIGIN"),
         )
         assertEquals(
@@ -177,7 +177,7 @@ class ProviderEndpointTest {
         private const val KEY = "sk-fixture"
         private const val SESSION = "session-fixture"
         private const val SESSION_HEADER = "x-opencode-session"
-        private val USER_AGENT = "Reasoned/${BuildConfig.VERSION_NAME} (Android)"
+        private val USER_AGENT = "StudySteps-M0/${BuildConfig.VERSION_NAME} (Android)"
         private val OPENCODE = setOf("opencode", "opencode-go")
 
         /**

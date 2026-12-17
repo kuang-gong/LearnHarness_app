@@ -136,7 +136,7 @@ internal class ChatGptAuth(
                         .addQueryParameter("nonce", nonce)
                         .addQueryParameter("code_challenge_method", "S256")
                         .addQueryParameter("code_challenge", oauthChallenge(verifier))
-                    if (id == null) url.addQueryParameter("agent_name_hint", "Reasoned")
+                    if (id == null) url.addQueryParameter("agent_name_hint", "StudySteps M0")
                     else {
                         saved.second?.optString("id_token")?.takeIf { it.isNotEmpty() }
                             ?.let { url.addQueryParameter("id_token_hint", it) }

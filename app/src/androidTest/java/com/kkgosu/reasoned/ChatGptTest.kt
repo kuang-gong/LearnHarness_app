@@ -183,7 +183,7 @@ class ChatGptTest {
             val url = withTimeout(5000) { authorization.await() }.toHttpUrl()
             nonce = url.queryParameter("nonce")!!
             assertEquals("dynamic_agent_client", url.queryParameter("client_id"))
-            assertEquals("Reasoned", url.queryParameter("agent_name_hint"))
+            assertEquals("StudySteps M0", url.queryParameter("agent_name_hint"))
             assertEquals("S256", url.queryParameter("code_challenge_method"))
             assertTrue(url.queryParameter("scope")!!.contains(ChatGptAuth.PLAN_SCOPE))
             val host = url.queryParameter("ext_agent_host_id")

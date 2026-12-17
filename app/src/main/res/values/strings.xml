@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Reasoned</string>
+    <string name="app_name">StudySteps M0</string>
     <string name="knowledge_graph_label">KNOWLEDGE GRAPH</string>
     <string name="home_title">Understanding, connected.</string>
     <string name="home_empty">No knowledge yet. Future lessons will connect propositions, reasoning, and the evidence behind them here.</string>

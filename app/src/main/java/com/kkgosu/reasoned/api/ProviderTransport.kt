@@ -181,8 +181,8 @@ internal class WireProvider(
         private val SESSION_ID = Regex("[\\x20-\\x7E]{1,200}")
 
         /** The client name pi-ai reports upstream, reused for endpoints that require attribution. */
-        private const val CLIENT_NAME = "Reasoned"
-        private val USER_AGENT = "Reasoned/${BuildConfig.VERSION_NAME} (Android)"
+        private const val CLIENT_NAME = "StudySteps M0"
+        private val USER_AGENT = "StudySteps-M0/${BuildConfig.VERSION_NAME} (Android)"
 
         /** Client identity header each endpoint expects; everything else needs none. */
         private val CLIENT_HEADERS = mapOf(

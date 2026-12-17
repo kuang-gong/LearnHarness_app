@@ -90,7 +90,7 @@ internal class ResearchWeb(private val credentials: CredentialStore) {
             "Accept",
             if (key == null) "text/html,text/plain,text/markdown" else "application/json"
         )
-            .header("User-Agent", "Reasoned/1.0 (public-source research)")
+            .header("User-Agent", "StudySteps-M0/0.0.1 (public-source research)")
         // Only the fixed Brave endpoint receives its key. Fetch and redirect requests never inherit it.
         if (key != null) {
             if (url.host != "api.search.brave.com" || url.encodedPath != "/res/v1/web/search") throw ProviderFailure(

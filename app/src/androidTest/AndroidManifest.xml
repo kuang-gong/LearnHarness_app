@@ -3,7 +3,7 @@
     <application>
         <provider
             android:name="com.kkgosu.reasoned.AttachmentDocumentsProvider"
-            android:authorities="com.kkgosu.reasoned.debug.test.attachments"
+            android:authorities="io.github.kuanggong.learnharness.m0.debug.test.attachments"
             android:exported="true"
             android:grantUriPermissions="true" />
     </application>

@@ -36,27 +36,6 @@
             android:gravity="center"
             android:textAppearance="@style/TextAppearance.Harness.Meta" />
 
-        <Button
-            android:id="@+id/about_check_updates"
-            style="@style/Widget.Harness.Button.Secondary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginHorizontal="@dimen/space_16"
-            android:layout_marginTop="@dimen/space_8"
-            android:text="@string/about_check_updates" />
-
-        <TextView
-            android:id="@+id/about_update_status"
-            android:visibility="gone"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/space_16"
-            android:layout_marginTop="@dimen/space_8"
-            android:accessibilityLiveRegion="polite"
-            android:gravity="center"
-            android:textAppearance="@style/TextAppearance.Harness.Meta" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

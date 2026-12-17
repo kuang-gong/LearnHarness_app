@@ -1,3 +1,19 @@
+# StudySteps M0
+
+Personal Android feasibility build for LearnHarness. The project tracks
+[Reasoned 1.4.3](https://github.com/kkgosu/reasoned/tree/5bd3f7de9a8c0b94f5942f0b5cfd714b14151b64)
+and evaluates [LearnHarness](https://github.com/amosblomqvist/learnharness) with the
+[personal edition](https://github.com/XYyyyy7219/learnharness/tree/e850978a439ceeaef6f21771480e8011c812a644)
+as the teaching reference.
+
+Modified 2026-12-18 under [AGPL-3.0-only](LICENSE). Original notices and pinned
+instruction files are preserved. This build has its own application ID, OAuth display
+identity and data. It does not install upstream updates. Original documentation below
+describes the parent project. Its release links, delivery process and testing claims
+do not apply to this Android experiment.
+
+---
+
 <p align="center">
   <img src="docs/icon.svg" width="108" height="108" alt="Reasoned icon">
 </p>

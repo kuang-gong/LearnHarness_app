@@ -9,11 +9,11 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.kkgosu.reasoned"
+        applicationId "io.github.kuanggong.learnharness.m0"
         minSdk 26
         targetSdk 36
-        versionCode 9
-        versionName "1.4.3"
+        versionCode 1
+        versionName "0.0.1-m0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

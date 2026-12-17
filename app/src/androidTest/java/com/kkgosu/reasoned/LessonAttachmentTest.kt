@@ -161,7 +161,7 @@ class LessonAttachmentTest {
         val owner = UUID.randomUUID().toString()
         val documents = LessonDocuments(app)
         try {
-            val uri = android.provider.DocumentsContract.buildTreeDocumentUri("com.kkgosu.reasoned.debug.test.attachments", "root")
+            val uri = android.provider.DocumentsContract.buildTreeDocumentUri("io.github.kuanggong.learnharness.m0.debug.test.attachments", "root")
             val files = documents.importFiles(owner, listOf(uri), true, emptyList())
             assertEquals(setOf("note.txt", "notes/nested.md"), files.map { it.name }.toSet())
             for (file in files) assertTrue(documents.read(owner, files, args(file.id, 0)).getString("text").contains("Authored offline folder source"))

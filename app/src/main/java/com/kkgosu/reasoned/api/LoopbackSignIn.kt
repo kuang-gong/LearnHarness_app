@@ -63,7 +63,7 @@ internal class LoopbackSignIn : Closeable {
                             url!!.queryParameter("state").orEmpty().toByteArray()
                         )
                         val body =
-                            if (matched) "Sign-in received. You can return to Reasoned." else "This sign-in callback was not accepted."
+                            if (matched) "Sign-in received. You can return to StudySteps M0." else "This sign-in callback was not accepted."
                         peer.getOutputStream()
                             .write(("HTTP/1.1 ${if (matched) "200 OK" else "400 Bad Request"}\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body").toByteArray())
                         if (matched) {

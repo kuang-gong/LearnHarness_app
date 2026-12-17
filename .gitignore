@@ -17,3 +17,16 @@ local.properties
 .idea
 app/release
 /build-logs
+.kotlin/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.credential
+*.db
+*.db-*
+.env
+.env.*
+keystore.properties
+signing.properties
