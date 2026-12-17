@@ -250,6 +250,9 @@ internal object ChatWire {
             false
         }
         if (!terminal) throw ProviderFailure("incomplete")
+        // A compatible endpoint may omit the response ID. Only the validated finish reason
+        // authorizes settlement. WireResponse supplies a local ID when none was sent.
+        response.stop()
         return response.complete()
     }
 
