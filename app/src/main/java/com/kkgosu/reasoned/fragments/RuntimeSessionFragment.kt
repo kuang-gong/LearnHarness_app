@@ -307,7 +307,13 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
             composer.maxLines = 1
         }
         val confidence = views.questionConfidence
-        list.layoutManager = LinearLayoutManager(inflater.context)
+        list.layoutManager = object : LinearLayoutManager(inflater.context) {
+            override fun scrollToPosition(position: Int) {
+                // A direct jump into history may dispatch onScrolled(0, 0), never a drag.
+                if (position < itemCount - 1) followingTail = false
+                super.scrollToPosition(position)
+            }
+        }
         list.itemAnimator = null
         list.adapter = adapter
         val scrollButton = views.scrollButton
@@ -964,7 +970,15 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
 
     private fun alignTranscriptEnd(list: RecyclerView) {
         val manager = list.layoutManager as LinearLayoutManager
-        val row = manager.findViewByPosition(adapter.itemCount - 1) ?: return
+        val last = adapter.itemCount - 1
+        if (last < 0) return
+        val row = manager.findViewByPosition(last)
+        if (row == null) {
+            // An answer can replace the generating row while the question dock shrinks
+            // the viewport. Reacquire the new last row only for an active follow.
+            if (followingTail && list.isAttachedToWindow && list.height > 0) manager.scrollToPosition(last)
+            return
+        }
         if (list.canScrollVertically(1))
             list.scrollBy(0, manager.getDecoratedBottom(row) - list.height + list.paddingBottom)
     }

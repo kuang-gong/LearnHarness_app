@@ -2,11 +2,13 @@ package com.kkgosu.reasoned
 
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kkgosu.reasoned.api.Connections
 import com.kkgosu.reasoned.api.ModelProvider
 import com.kkgosu.reasoned.controllers.SessionRuntime
+import com.kkgosu.reasoned.fragments.LessonTransferFragment
 import com.kkgosu.reasoned.model.NativeChat
 import com.kkgosu.reasoned.model.NativeTransferPackage
 import com.kkgosu.reasoned.model.RuntimeSession
@@ -164,25 +166,37 @@ class NativeTransferImportTest {
     }
 
     @Test fun transferScreenKeepsFileImportExportAndAddsLanWithoutApprovalCheckbox() {
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val screen = android.view.LayoutInflater.from(app).inflate(R.layout.fragment_lesson_transfer, null)
-            fun descendants(view: android.view.View): List<android.view.View> = listOf(view) +
-                if (view is android.view.ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
-            val views = descendants(screen)
-            assertEquals(listOf("Import", "Export", "Scan QR", "Enter connection string", "Send lessons", "Receive lessons"), views.filterIsInstance<android.widget.Button>()
-                .filter { it.visibility == android.view.View.VISIBLE }.map { it.text.toString() })
-            assertTrue(views.none { it is android.widget.CheckBox })
-            val text = views.filterIsInstance<android.widget.TextView>().joinToString(" ") { it.text }
-            assertFalse(text.contains("legacy", ignoreCase = true))
-            assertFalse(text.contains("read-only", ignoreCase = true))
-            assertFalse(text.contains("Inspect imported"))
-            assertFalse(text.contains("saved native version"))
-            assertTrue(text.contains("No device connected"))
-            assertFalse(text.contains("LAN sync", ignoreCase = true))
-            assertFalse(text.contains("computer", ignoreCase = true))
-            assertFalse(text.contains("No model requests", ignoreCase = true))
-            val scanner = app.packageManager.getActivityInfo(android.content.ComponentName(app, "com.journeyapps.barcodescanner.CaptureActivity"), 0)
-            assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, scanner.screenOrientation)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { it.showFragmentClearingBackStack(LessonTransferFragment()) }
+            scenario.onActivity { activity ->
+                activity.fragmentManager.executePendingTransactions()
+                val screen = activity.fragmentManager.fragments.filterIsInstance<LessonTransferFragment>().single().view!!
+                fun descendants(view: android.view.View): List<android.view.View> = listOf(view) +
+                    if (view is android.view.ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
+                val views = descendants(screen)
+                // File labels are bound at runtime. Check their details as well as all six actions.
+                val actions = views.filterIsInstance<android.widget.Button>()
+                    .filter { it.visibility == android.view.View.VISIBLE }
+                assertEquals(listOf(R.id.transfer_choose, R.id.transfer_export, R.id.lan_send,
+                    R.id.lan_receive, R.id.lan_scan, R.id.lan_enter), actions.map { it.id })
+                assertEquals(listOf("Import lessons", "Export lessons", "Send lessons", "Receive lessons",
+                    "Scan QR code", "Enter connection string"), actions.map { it.text.toString().removePrefix("\uFFFC\u2002").substringBefore('\n') })
+                assertTrue(actions[0].text.contains(app.getString(R.string.transfer_import_formats)))
+                assertTrue(actions[1].text.contains(app.getString(R.string.transfer_export_contents)))
+                assertEquals(android.view.View.GONE, screen.findViewById<android.view.View>(R.id.lan_actions).visibility)
+                assertTrue(views.none { it is android.widget.CheckBox })
+                val text = views.filterIsInstance<android.widget.TextView>().joinToString(" ") { it.text }
+                assertFalse(text.contains("legacy", ignoreCase = true))
+                assertFalse(text.contains("read-only", ignoreCase = true))
+                assertFalse(text.contains("Inspect imported"))
+                assertFalse(text.contains("saved native version"))
+                assertTrue(text.contains("No device connected"))
+                assertFalse(text.contains("LAN sync", ignoreCase = true))
+                assertFalse(text.contains("computer", ignoreCase = true))
+                assertFalse(text.contains("No model requests", ignoreCase = true))
+                val scanner = app.packageManager.getActivityInfo(android.content.ComponentName(app, "com.journeyapps.barcodescanner.CaptureActivity"), 0)
+                assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, scanner.screenOrientation)
+            }
         }
     }
 

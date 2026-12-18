@@ -884,7 +884,7 @@ class RuntimeTest {
                     InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 3000)
                     scenario.onActivity { activity ->
                         val list = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.lesson_list)
-                        assertTrue("History must stay scrollable before sending", list.canScrollVertically(1))
+                        assertTrue("History must stay scrollable before sending $action", list.canScrollVertically(1))
                         val button = activity.findViewById<View>(R.id.scroll_to_bottom)
                         assertEquals(if (activity.findViewById<View>(R.id.question_panel).visibility == View.VISIBLE)
                             View.INVISIBLE else View.VISIBLE, button.visibility)
@@ -896,19 +896,29 @@ class RuntimeTest {
                         }
                     }
                     // Full-suite runs on a loaded emulator can take longer than 8s to settle.
-                    withTimeout(20_000) {
-                        if (action != "button") runtime.state.first {
-                            it?.status == "question" && it.answers == if (action == "answer") 1 else 0
-                        }
-                        var atBottom = false
-                        while (!atBottom) {
+                    var settled = false
+                    var diagnostics = ""
+                    kotlinx.coroutines.withTimeoutOrNull(20_000) {
+                        while (!settled) {
                             scenario.onActivity { activity ->
                                 val list = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.lesson_list)
-                                atBottom = !list.canScrollVertically(1) && list.scrollState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE
+                                val button = activity.findViewById<View>(R.id.scroll_to_bottom)
+                                val state = runtime.state.value
+                                val answered = action == "button" || (state?.status == "question" &&
+                                    state.answers == if (action == "answer") 1 else 0)
+                                val end = !list.canScrollVertically(1)
+                                val idle = list.scrollState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE
+                                // The button finishes its fade after the RecyclerView first becomes idle.
+                                settled = answered && end && idle && button.visibility == View.INVISIBLE
+                                diagnostics = "$action status=" + state?.status + " answers=" + state?.answers +
+                                    " atEnd=$end idle=$idle visibility=" + button.visibility +
+                                    " last=" + (list.layoutManager as androidx.recyclerview.widget.LinearLayoutManager)
+                                        .findLastVisibleItemPosition() + " count=" + list.adapter?.itemCount
                             }
-                            if (!atBottom) kotlinx.coroutines.delay(20)
+                            if (!settled) kotlinx.coroutines.delay(20)
                         }
                     }
+                    assertTrue(diagnostics, settled)
                     scenario.onActivity { activity ->
                         assertEquals(View.INVISIBLE, activity.findViewById<View>(R.id.scroll_to_bottom).visibility)
                     }

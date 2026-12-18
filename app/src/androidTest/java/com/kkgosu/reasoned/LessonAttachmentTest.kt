@@ -82,7 +82,14 @@ class LessonAttachmentTest {
                 }
                 instrumentation.uiAutomation.waitForIdle(300, 3000)
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                instrumentation.uiAutomation.waitForIdle(300, 3000)
+                // Accessibility idle can precede the end of the attachment panel's AutoTransition.
+                withTimeout(5000) {
+                    var visible = true
+                    while (visible) {
+                        scenario.onActivity { visible = it.findViewById<View>(R.id.attachment_files).isShown }
+                        if (visible) delay(20)
+                    }
+                }
                 scenario.onActivity { activity ->
                     assertFalse(activity.findViewById<View>(R.id.attachment_files).isShown)
                     assertEquals("Read my selected source", activity.findViewById<EditText>(R.id.lesson_composer).text.toString())
