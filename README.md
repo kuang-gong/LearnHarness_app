@@ -1,5 +1,7 @@
 # StudySteps M0
 
+[M0 verification report and phone checklist](docs/M0-verification.md)
+
 Personal Android feasibility build for LearnHarness. The project tracks
 [Reasoned 1.4.3](https://github.com/kkgosu/reasoned/tree/5bd3f7de9a8c0b94f5942f0b5cfd714b14151b64)
 and evaluates [LearnHarness](https://github.com/amosblomqvist/learnharness) with the
