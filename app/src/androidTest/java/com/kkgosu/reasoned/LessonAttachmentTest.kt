@@ -129,10 +129,22 @@ class LessonAttachmentTest {
                 })
                 assertEquals(1, app.sessions.load(fixture.id)!!.files.size)
                 assertEquals("idle", app.runtime.state.value!!.status)
-                InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 3000)
-                scenario.onActivity { it.findViewById<View>(R.id.attachment_open).performClick() }
+                // A saved attachment can appear in state before the resumed row accepts input.
+                withTimeout(8000) {
+                    var ready = false
+                    while (!ready) {
+                        scenario.onActivity { activity ->
+                            val open = activity.findViewById<View>(R.id.attachment_open)
+                            ready = open != null && open.isShown && open.isEnabled && open.isLaidOut &&
+                                open.hasWindowFocus() && open.alpha == 1f
+                        }
+                        if (!ready) delay(30)
+                    }
+                }
+                instrumentation.uiAutomation.waitForIdle(500, 5000)
+                scenario.onActivity { assertTrue(it.findViewById<View>(R.id.attachment_open).performClick()) }
                 suspend fun awaitPage(expected: Int) {
-                    assertNotNull("PDF page $expected was not shown", withTimeoutOrNull(5000) {
+                    assertNotNull("PDF page $expected was not shown", withTimeoutOrNull(10000) {
                         var ready = false
                         while (!ready) {
                             scenario.onActivity { activity ->

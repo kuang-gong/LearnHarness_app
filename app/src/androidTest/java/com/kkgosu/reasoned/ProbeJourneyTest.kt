@@ -1,11 +1,20 @@
 package com.kkgosu.reasoned
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.pdf.PdfDocument
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.TextView
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,6 +30,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.UUID
 
 /** No actual authorization, provider request, or personal files. Disposable emulator only. */
@@ -146,6 +156,76 @@ class ProbeJourneyTest {
         } finally {
             prefs.edit().putString("connection", old).putString("custom_endpoint", oldEndpoint)
                 .remove("custom_url:$key").remove("custom_keyless:$key").remove("model:$connection").commit()
+        }
+    }
+
+    @Test fun pickedMaterialUsesARealPreviewAndCannotReceiveTheSampleAnswer() {
+        val files = File(app.cacheDir, "m0-photo/fixtures").apply { mkdirs() }
+        val pdf = File.createTempFile("test-", ".pdf", files)
+        val photo = File.createTempFile("test-", ".jpg", files)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val chosen = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Intent.ACTION_OPEN_DOCUMENT) return null
+                assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE))
+                assertTrue(intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false))
+                assertFalse(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
+                val file = when (intent.type) {
+                    "application/pdf" -> pdf
+                    "image/*" -> photo
+                    else -> error("Unexpected type")
+                }
+                val uri = FileProvider.getUriForFile(app, app.packageName + ".probe", file)
+                return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri))
+            }
+        }
+        try {
+            val doc = PdfDocument()
+            try {
+                for (number in 1..2) {
+                    val page = doc.startPage(PdfDocument.PageInfo.Builder(400, 600, number).create())
+                    page.canvas.drawColor(if (number == 1) Color.RED else Color.BLUE)
+                    doc.finishPage(page)
+                }
+                pdf.outputStream().use(doc::writeTo)
+            } finally { doc.close() }
+            val bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.GREEN)
+            photo.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            bitmap.recycle()
+            instrumentation.addMonitor(chosen)
+            ActivityScenario.launch(MainActivity::class.java).use { ui ->
+                fun checkPreview(color: Int) {
+                    ui.await {
+                        val preview = findViewById<ImageView>(R.id.probe_preview)
+                        val image = (preview?.drawable as? BitmapDrawable)?.bitmap
+                        val pixel = image?.getPixel(image.width / 2, image.height / 2)
+                        pixel != null && Color.red(pixel) / 128 == Color.red(color) / 128 &&
+                            Color.green(pixel) / 128 == Color.green(color) / 128 &&
+                            Color.blue(pixel) / 128 == Color.blue(color) / 128
+                    }
+                    ui.onActivity {
+                        assertEquals(View.GONE, it.findViewById<Button>(R.id.probe_run).visibility)
+                        assertEquals("", it.text(R.id.probe_result))
+                    }
+                }
+                ui.click(R.id.home_probe)
+                ui.click(R.id.probe_pick)
+                checkPreview(Color.RED)
+                ui.click(R.id.probe_next)
+                checkPreview(Color.BLUE)
+                ui.click(R.id.probe_hint)
+                ui.click(R.id.probe_pick)
+                checkPreview(Color.GREEN)
+                ui.click(R.id.probe_sample)
+                ui.click(R.id.probe_run)
+                ui.await { text(R.id.probe_result).endsWith(StudyProbe.hints.getValue("direction")) }
+            }
+            assertTrue(pdf.length() > 0 && photo.length() > 0)
+        } finally {
+            instrumentation.removeMonitor(chosen)
+            pdf.delete()
+            photo.delete()
         }
     }
 
