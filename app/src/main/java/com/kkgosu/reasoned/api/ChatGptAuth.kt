@@ -13,6 +13,7 @@ import com.kkgosu.reasoned.utils.objects
 import com.kkgosu.reasoned.utils.strictString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +51,7 @@ internal class ChatGptAuth(
     private val mutable = MutableStateFlow(ChatGptStatus())
     val state = mutable.asStateFlow()
     private var login: Job? = null
+    private var loginId: String? = null
     private var document: JSONObject? = null
     private val foreground = MutableStateFlow(false)
 
@@ -74,17 +77,17 @@ internal class ChatGptAuth(
             ?: throw ProviderFailure("chatgpt_sign_in_required")
 
     private fun publish(doc: JSONObject) {
-        mutable.value =
-            mutable.value.copy(active = doc.optString("active"), accounts = accounts(doc).map {
-                ChatGptAccount(
-                    it.getString("client"),
-                    it.optString("email").ifBlank { "ChatGPT" },
-                    it.optString("access").isNotEmpty(),
-                    PLAN_SCOPE in it.optString("scope").split(' '),
-                    it.optLong("expires"),
-                    it.optString("refresh").isNotEmpty()
-                )
-            })
+        val profiles = accounts(doc).map {
+            ChatGptAccount(
+                it.getString("client"),
+                it.optString("email").ifBlank { "ChatGPT" },
+                it.optString("access").isNotEmpty(),
+                PLAN_SCOPE in it.optString("scope").split(' '),
+                it.optLong("expires"),
+                it.optString("refresh").isNotEmpty()
+            )
+        }
+        mutable.update { it.copy(active = doc.optString("active"), accounts = profiles) }
     }
 
     suspend fun reload() = withContext(Dispatchers.IO) { mutex.withLock { publish(load()) } }
@@ -98,13 +101,23 @@ internal class ChatGptAuth(
         login?.cancel()
     }
 
-    fun signIn(id: String? = null) {
-        if (login?.isActive == true) return
-        mutable.value = mutable.value.copy(busy = true, error = "")
-        login = scope.launch {
+    fun signIn(id: String? = null) = begin(id, retry = false)
+
+    fun retrySignIn() = begin(loginId, retry = true)
+
+    private fun begin(id: String?, retry: Boolean) {
+        val previous = login
+        if (previous?.isActive == true && (!retry || !mutable.value.waitingForBrowser)) return
+        loginId = id
+        mutable.update { it.copy(busy = true, waitingForBrowser = false, error = "", signedIn = "") }
+        // Assign ownership before cancellation. An obsolete finally must not clear the new attempt.
+        val next = scope.launch(start = CoroutineStart.LAZY) {
+            var signedIn = ""
+            var failure = ""
             // Temporary OAuth diagnostics: never log exception messages, URLs or response bodies.
             var stage = "load_credentials"
             try {
+                previous?.cancelAndJoin()
                 val saved = withContext(Dispatchers.IO) {
                     mutex.withLock {
                         val doc = load()
@@ -121,87 +134,98 @@ internal class ChatGptAuth(
                 val state = randomOAuthValue()
                 val nonce = randomOAuthValue()
                 val verifier = randomOAuthValue()
-                val callback = withContext(Dispatchers.IO) { LoopbackSignIn() }
-                val result = callback.use {
-                    val url = (AUTH + "/api/accounts/authorize").toHttpUrl().newBuilder()
-                        .addQueryParameter("client_id", id ?: "dynamic_agent_client")
-                        .addQueryParameter("ext_agent_host_id", saved.first)
-                        .addQueryParameter("response_type", "code")
-                        .addQueryParameter("redirect_uri", callback.redirectUri)
-                        .addQueryParameter(
-                            "scope",
-                            "openid profile email offline_access resource.invoke $PLAN_SCOPE"
-                        )
-                        .addQueryParameter("resource", RESOURCE).addQueryParameter("state", state)
-                        .addQueryParameter("nonce", nonce)
-                        .addQueryParameter("code_challenge_method", "S256")
-                        .addQueryParameter("code_challenge", oauthChallenge(verifier))
-                    if (id == null) url.addQueryParameter("agent_name_hint", "StudySteps M0")
-                    else {
-                        saved.second?.optString("id_token")?.takeIf { it.isNotEmpty() }
-                            ?.let { url.addQueryParameter("id_token_hint", it) }
-                        if (saved.second?.optString("scope")?.split(' ')
-                                ?.contains(PLAN_SCOPE) != true
-                        ) url.addQueryParameter("prompt", "consent")
-                    }
-                    // The listener is bound before browser launch. Never log this URL or the callback.
-                    stage = "open_browser"
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(url.build().toString()))
+                // Acquire and close on the same dispatcher even if cancellation races with bind.
+                val (result, redirectUri) = withContext(Dispatchers.IO) {
+                    LoopbackSignIn().use { callback ->
+                        val url = (AUTH + "/api/accounts/authorize").toHttpUrl().newBuilder()
+                            .addQueryParameter("client_id", id ?: "dynamic_agent_client")
+                            .addQueryParameter("ext_agent_host_id", saved.first)
+                            .addQueryParameter("response_type", "code")
+                            .addQueryParameter("redirect_uri", callback.redirectUri)
+                            .addQueryParameter(
+                                "scope",
+                                "openid profile email offline_access resource.invoke $PLAN_SCOPE"
+                            )
+                            .addQueryParameter("resource", RESOURCE).addQueryParameter("state", state)
+                            .addQueryParameter("nonce", nonce)
+                            .addQueryParameter("code_challenge_method", "S256")
+                            .addQueryParameter("code_challenge", oauthChallenge(verifier))
+                        if (id == null) url.addQueryParameter("agent_name_hint", "StudySteps M0")
+                        else {
+                            saved.second?.optString("id_token")?.takeIf { it.isNotEmpty() }
+                                ?.let { url.addQueryParameter("id_token_hint", it) }
+                            if (saved.second?.optString("scope")?.split(' ')
+                                    ?.contains(PLAN_SCOPE) != true
+                            ) url.addQueryParameter("prompt", "consent")
+                        }
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url.build().toString()))
                             .addCategory(Intent.CATEGORY_BROWSABLE)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                    stage = "await_callback"
-                    withTimeout(300_000) { callback.await(state, id) }.also { result ->
-                        withContext(Dispatchers.IO) {
-                            mutex.withLock {
-                                // Retain an issued registration even if its one-use code later expires.
-                                stage = "persist_registration"
-                                val doc = copy()
-                                if (accounts(doc).none { it.getString("client") == result.clientId }) {
-                                    doc.getJSONArray("accounts").put(
-                                        JSONObject().put("client", result.clientId).put("sub", "")
-                                    )
-                                    persist(doc)
+                        val response = withContext(Dispatchers.Main.immediate) {
+                            // Leave headroom below Android's shortService timeout.
+                            withTimeout(150_000) {
+                                stage = "start_listener"
+                                SignInService.whileListening(context) {
+                                    stage = "open_browser"
+                                    context.startActivity(intent)
+                                    stage = "await_callback"
+                                    mutable.update { it.copy(waitingForBrowser = true) }
+                                    callback.await(state, id)
                                 }
                             }
-                            // Keep the issued registration, but don't use the network while the browser
-                            // has left this process cached/background-restricted by Android.
-                            stage = "await_foreground"
-                            withTimeout(300_000) { foreground.first { it } }
-                            mutex.withLock {
-                                val doc = copy()
-                                stage = "exchange_code"
-                                val tokens = json(
-                                    Request.Builder().url(TOKEN).post(
-                                        FormBody.Builder()
-                                            .add("grant_type", "authorization_code")
-                                            .add("client_id", result.clientId)
-                                            .add("code", result.code)
-                                            .add("code_verifier", verifier)
-                                            .add("redirect_uri", callback.redirectUri)
-                                            .add("resource", RESOURCE).build()
-                                    ).build()
-                                )
-                                stage = "validate_tokens_and_identity"
-                                val profile = tokenRecord(
-                                    account(doc, result.clientId),
-                                    tokens,
-                                    nonce,
-                                    refreshing = false
-                                )
-                                stage = "save_account"
-                                val updated = copy()
-                                val old = account(updated, result.clientId)
-                                profile.keys().forEach { key -> old.put(key, profile.get(key)) }
-                                updated.put("active", result.clientId); persist(updated)
-                            }
                         }
+                        response to callback.redirectUri
                     }
                 }
-                check(result.clientId.isNotEmpty())
+                mutable.update { it.copy(waitingForBrowser = false) }
+                loginId = result.clientId
+                withContext(Dispatchers.IO) {
+                    mutex.withLock {
+                        // Retain an issued registration even if its one-use code later expires.
+                        stage = "persist_registration"
+                        val doc = copy()
+                        if (accounts(doc).none { it.getString("client") == result.clientId }) {
+                            doc.getJSONArray("accounts").put(
+                                JSONObject().put("client", result.clientId).put("sub", "")
+                            )
+                            persist(doc)
+                        }
+                    }
+                    // Keep the issued registration, but don't use the network while the browser
+                    // has left this process cached/background-restricted by Android.
+                    stage = "await_foreground"
+                    withTimeout(300_000) { foreground.first { it } }
+                    mutex.withLock {
+                        val doc = copy()
+                        stage = "exchange_code"
+                        val tokens = json(
+                            Request.Builder().url(TOKEN).post(
+                                FormBody.Builder()
+                                    .add("grant_type", "authorization_code")
+                                    .add("client_id", result.clientId)
+                                    .add("code", result.code)
+                                    .add("code_verifier", verifier)
+                                    .add("redirect_uri", redirectUri)
+                                    .add("resource", RESOURCE).build()
+                            ).build()
+                        )
+                        stage = "validate_tokens_and_identity"
+                        val profile = tokenRecord(
+                            account(doc, result.clientId),
+                            tokens,
+                            nonce,
+                            refreshing = false
+                        )
+                        stage = "save_account"
+                        val updated = copy()
+                        val old = account(updated, result.clientId)
+                        profile.keys().forEach { key -> old.put(key, profile.get(key)) }
+                        updated.put("active", result.clientId); persist(updated)
+                    }
+                }
+                signedIn = result.clientId
             } catch (_: TimeoutCancellationException) {
-                mutable.value = mutable.value.copy(error = "chatgpt_sign_in_timeout")
+                failure = "chatgpt_sign_in_timeout"
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -216,13 +240,22 @@ internal class ChatGptAuth(
                                 "at=${frame?.fileName}:${frame?.lineNumber}"
                     )
                 }
-                mutable.value = mutable.value.copy(
-                    error = (error as? ProviderFailure)?.reason ?: "chatgpt_sign_in_failed"
-                )
+                failure = (error as? ProviderFailure)?.reason ?: when (stage) {
+                    "prepare_callback", "start_listener" -> "chatgpt_listener_unavailable"
+                    "open_browser" -> "chatgpt_browser_unavailable"
+                    else -> "chatgpt_sign_in_failed"
+                }
             } finally {
-                mutable.value = mutable.value.copy(busy = false)
+                if (login === coroutineContext[Job]) {
+                    login = null
+                    mutable.update {
+                        it.copy(busy = false, waitingForBrowser = false, error = failure, signedIn = signedIn)
+                    }
+                }
             }
         }
+        login = next
+        next.start()
     }
 
     /** Selected registrations, not the current settings picker, determine a saved session's billing. */

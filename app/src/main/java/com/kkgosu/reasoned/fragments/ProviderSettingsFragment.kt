@@ -63,6 +63,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         setTitle(R.string.settings_providers)
         val views = inflater.inflate(R.layout.fragment_runtime_setup, container, false)
         pageView = views
+        pendingPlan = savedInstanceState?.getBoolean("pendingPlan") == true || app.chatGpt.state.value.busy
         if (probeOnly) {
             views.findViewById<TextView>(R.id.provider_intro).setText(R.string.probe_setup_intro)
             views.findViewById<View>(R.id.research_settings_group).visibility = View.GONE
@@ -78,9 +79,19 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
 
         views.findViewById<Button>(R.id.runtime_provider).setOnClickListener { chooseProvider() }
         views.findViewById<Button>(R.id.runtime_model).setOnClickListener { chooseModel() }
+        views.findViewById<Button>(R.id.runtime_chatgpt_retry).setOnClickListener {
+            if (app.chatGpt.state.value.waitingForBrowser) app.chatGpt.retrySignIn()
+        }
         views.findViewById<Button>(R.id.runtime_chatgpt_sign_in).setOnClickListener {
-            if (app.chatGpt.state.value.busy) app.chatGpt.cancelSignIn()
-            else app.chatGpt.signIn(app.chatGpt.state.value.active.ifBlank { null })
+            val state = app.chatGpt.state.value
+            when {
+                state.busy -> app.chatGpt.cancelSignIn()
+                pendingPlan && state.error.isNotEmpty() -> app.chatGpt.retrySignIn()
+                else -> {
+                    pendingPlan = true
+                    app.chatGpt.signIn(state.active.ifBlank { null })
+                }
+            }
         }
         views.findViewById<Button>(R.id.runtime_chatgpt_add).setOnClickListener {
             pendingPlan = true
@@ -92,7 +103,13 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                 AlertDialog.Builder(views.context).setTitle(R.string.chatgpt_accounts)
                     .setView(TextListAdapter(accounts.map { it.label }, onClick = { index ->
                         dialog?.dismiss()
-                        chooseConnection(accounts[index].id)
+                        val account = accounts[index]
+                        if (account.connected) chooseConnection(account.id)
+                        else {
+                            // Registration can precede a failed token exchange. Keep billing unchanged.
+                            pendingPlan = true
+                            app.chatGpt.signIn(account.id)
+                        }
                     }).createView(views.context))
                     .setOnDismissListener { dialog = null }.show()
         }
@@ -232,6 +249,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
     /** ChatGPT plan needs a real account id, so an empty account list starts sign-in first. */
     private fun chooseConnection(next: String, clearKey: Boolean = true) {
         if (Connections.isPlan(next) && next.isBlank()) return
+        if (pendingPlan && app.chatGpt.state.value.busy) app.chatGpt.cancelSignIn()
         pendingPlan = false
         connection = next
         status(0)
@@ -293,13 +311,21 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         }
         dialog = ChoiceBottomSheet(
             context, R.string.provider_choose, entries.map { it.second },
-            entries.indexOfFirst { it.first.isNotEmpty() && it.first == connection },
+            if (pendingPlan) 0 else entries.indexOfFirst { it.first.isNotEmpty() && it.first == connection },
             onConfirm = { index ->
                 val picked = entries[index].first
-                if (picked.isEmpty()) {
-                    pendingPlan = true
-                    app.chatGpt.signIn(app.chatGpt.state.value.active.ifBlank { null })
-                } else chooseConnection(picked)
+                val current = app.chatGpt.state.value
+                when {
+                    index == 0 && current.waitingForBrowser -> app.chatGpt.retrySignIn()
+                    index == 0 && current.busy -> render(views)
+                    index == 0 && pendingPlan && current.error.isNotEmpty() -> app.chatGpt.retrySignIn()
+                    index == 0 && (picked.isEmpty() || plan?.connected != true) -> {
+                        pendingPlan = true
+                        status(0)
+                        app.chatGpt.signIn(picked.ifBlank { null })
+                    }
+                    else -> chooseConnection(picked)
+                }
             }
         ).apply {
             setOnDismissListener { if (dialog === it) dialog = null }
@@ -400,7 +426,8 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
 
     private fun render(views: View) {
         val state = app.chatGpt.state.value
-        val usePlan = Connections.isPlan(connection)
+        // A first login has no billable account yet. Show the plan UI without saving it.
+        val usePlan = pendingPlan || Connections.isPlan(connection)
         val provider = runCatching { app.providerConfig(connection) }.getOrNull()
         views.findViewById<Button>(R.id.runtime_provider).text =
             views.context.getString(R.string.provider_selected, app.providerLabel(connection))
@@ -417,7 +444,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             if (usePlan) View.VISIBLE else View.GONE
         views.findViewById<View>(R.id.runtime_api_fields).visibility =
             if (usePlan) View.GONE else View.VISIBLE
-        val custom = Connections.providerId(connection) == Connections.CUSTOM
+        val custom = !usePlan && Connections.providerId(connection) == Connections.CUSTOM
         views.findViewById<View>(R.id.runtime_custom_fields).visibility =
             if (custom) View.VISIBLE else View.GONE
         views.findViewById<TextView>(R.id.runtime_key_label).text =
@@ -440,6 +467,16 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             if (pending || provider?.keyless == true) views.findViewById<View>(R.id.runtime_api_fields).visibility = View.GONE
             views.findViewById<Button>(R.id.runtime_model).isEnabled = !pending
         }
+        val modelVisibility = if (pendingPlan) View.GONE else View.VISIBLE
+        views.findViewById<View>(R.id.runtime_model_label).visibility = modelVisibility
+        views.findViewById<View>(R.id.runtime_model).visibility = modelVisibility
+        views.findViewById<View>(R.id.runtime_model_note).visibility = modelVisibility
+        if (pendingPlan) {
+            views.findViewById<Button>(R.id.runtime_provider).setText(
+                if (state.error.isEmpty()) R.string.chatgpt_setup_pending else R.string.chatgpt_setup_failed
+            )
+            views.findViewById<View>(R.id.runtime_chatgpt_actions).visibility = View.GONE
+        }
         if (usePlan) renderPlan(views, state)
     }
 
@@ -447,14 +484,15 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         val active = state.accounts.find { it.id == state.active } ?: state.accounts.firstOrNull()
         // Only an unset or removed account follows the account file. A chosen plan account stays
         // chosen until select() publishes it, so the screen never reverts to the old active one.
-        if (active != null && (connection.isBlank() || state.accounts.none { it.id == connection })) {
+        if (!pendingPlan && active?.connected == true && state.accounts.none { it.id == connection }) {
             connection = active.id
             app.saveConnection(active.id)
         }
         views.findViewById<TextView>(R.id.runtime_chatgpt_status).apply {
             val expired = active?.expired == true
             text = when {
-                state.busy -> context.getString(R.string.chatgpt_browser_pending)
+                state.waitingForBrowser -> context.getString(R.string.chatgpt_browser_pending)
+                state.busy -> context.getString(R.string.chatgpt_processing)
                 state.error.isNotEmpty() -> context.runtimeError(state.error)
                 expired -> context.getString(
                     if (active?.canRefresh == true && active.plan) R.string.chatgpt_expired
@@ -473,8 +511,13 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         account.isEnabled = !state.busy
         views.findViewById<Button>(R.id.runtime_chatgpt_add).visibility = account.visibility
         views.findViewById<Button>(R.id.runtime_chatgpt_add).isEnabled = !state.busy
-        views.findViewById<Button>(R.id.runtime_chatgpt_sign_in)
-            .setText(if (state.busy) R.string.chatgpt_cancel else R.string.chatgpt_continue)
+        views.findViewById<View>(R.id.runtime_chatgpt_retry).visibility =
+            if (state.waitingForBrowser) View.VISIBLE else View.GONE
+        views.findViewById<Button>(R.id.runtime_chatgpt_sign_in).setText(when {
+            state.busy -> R.string.chatgpt_cancel
+            state.error.isNotEmpty() -> R.string.chatgpt_retry
+            else -> R.string.chatgpt_continue
+        })
         views.findViewById<Button>(R.id.chatgpt_sign_out).isEnabled =
             active?.connected == true && !state.busy
     }
@@ -487,12 +530,14 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         connection = initialConnection()
         scope?.launch {
             app.chatGpt.state.collect { state ->
-                if (pendingPlan && !state.busy) {
+                if (pendingPlan && !state.busy && state.error.isEmpty()) {
                     pendingPlan = false
-                    if (state.error.isEmpty() && Connections.isPlan(state.active)) chooseConnection(state.active)
+                    if (Connections.isPlan(state.signedIn) && state.signedIn == state.active) {
+                        chooseConnection(state.signedIn)
+                    }
                 }
                 render(views)
-                if (dialog == null && Connections.isPlan(connection) && state.active.isNotEmpty()) {
+                if (!state.busy && dialog == null && Connections.isPlan(connection) && state.active.isNotEmpty()) {
                     try {
                         if (app.chatGpt.needsWelcome(state.active)) dialog =
                             AlertDialog.Builder(views.context)
@@ -517,6 +562,11 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             views.findViewById<TextView>(R.id.research_key_status)
                 .setText(if (withContext(Dispatchers.IO) { app.searchCredentials.hasSavedKey() }) R.string.research_key_saved else R.string.research_key_absent)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("pendingPlan", pendingPlan)
     }
 
     override fun onHidden() {

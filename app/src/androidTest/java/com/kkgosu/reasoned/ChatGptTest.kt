@@ -74,7 +74,8 @@ class ChatGptTest {
     ): String {
         val claims = JWTClaimsSet.Builder().issuer(issuer).audience(client).subject(subject)
             .issueTime(Date()).expirationTime(Date(expiration)).claim("nonce", nonce)
-            .claim("email", "fixture@example.invalid").build()
+            .claim("email", if (client == "oaiapp_second") "second@example.invalid" else "fixture@example.invalid")
+            .build()
         return SignedJWT(
             JWSHeader.Builder(JWSAlgorithm.RS256).keyID("fixture").build(),
             claims
@@ -143,14 +144,15 @@ class ChatGptTest {
                 "/api/accounts/oauth/token" -> {
                     tokenCalls++
                     val form = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
-                    assertTrue(form.contains("client_id=oaiapp_fixture"))
+                    val clientId = if (form.contains("client_id=oaiapp_second")) "oaiapp_second" else "oaiapp_fixture"
+                    assertTrue(form.contains("client_id=$clientId"))
                     assertFalse(form.contains("client_secret"))
                     if (form.contains("grant_type=refresh_token") && failRefresh) {
                         code = 400; "{\"error\":\"invalid_grant\"}"
                     } else JSONObject().put("token_type", "Bearer")
                         .put("access_token", "fixture-access-$tokenCalls")
                         .put("refresh_token", "fixture-refresh-$tokenCalls")
-                        .put("id_token", signed(nonce = nonce))
+                        .put("id_token", signed(client = clientId, nonce = nonce))
                         .put(
                             "scope",
                             "openid profile email offline_access resource.invoke ${ChatGptAuth.PLAN_SCOPE}"
@@ -306,24 +308,23 @@ class ChatGptTest {
                     try {
                         authorization = CompletableDeferred()
                         scenario.onActivity { it.findViewById<View>(R.id.runtime_chatgpt_add).performClick() }
-                        withTimeout(5000) { authorization.await() }
-                        assertEquals("oaiapp_fixture", app.savedConnection())
-                        // Publish a synthetic completed registration while sign-in is still busy.
-                        // The old account remains present, exactly as with Add account in production.
-                        encrypted.save(JSONObject(originalAccounts).apply {
-                            val second = JSONObject(getJSONArray("accounts").getJSONObject(0).toString())
-                                .put("client", "oaiapp_second").put("email", "second@example.invalid")
-                            getJSONArray("accounts").put(second)
-                            put("active", "oaiapp_second")
-                        }.toString())
-                        document.set(auth, null) // Invalidate only this fixture's cached account file.
-                        auth.reload()
+                        val second = withTimeout(5000) { authorization.await() }.toHttpUrl()
                         assertTrue(auth.state.value.busy)
                         assertEquals("oaiapp_fixture", app.savedConnection())
-                        auth.cancelSignIn() // Close the unused local callback and publish idle.
+                        // A cancelled login must not count as success. Actually finish a second
+                        // local browser exchange and validate its identity before switching.
+                        nonce = second.queryParameter("nonce")!!
+                        withContext(Dispatchers.IO) {
+                            callback(second.queryParameter("redirect_uri") + "?state=" +
+                                second.queryParameter("state") + "&code=fixture&client_id=oaiapp_second")
+                        }
                         withTimeout(5000) {
+                            auth.state.first { !it.busy }
+                            assertEquals("", auth.state.value.error)
+                            assertEquals("oaiapp_second", auth.state.value.signedIn)
                             while (app.savedConnection() != "oaiapp_second") delay(20)
                         }
+                        clickDialog(app.getString(R.string.chatgpt_got_it))
                         scenario.onActivity { activity ->
                             assertEquals("second@example.invalid", activity.findViewById<android.widget.Button>(
                                 R.id.runtime_chatgpt_account).text.toString())
@@ -342,9 +343,9 @@ class ChatGptTest {
                         scenario.onActivity { it.findViewById<View>(R.id.runtime_provider).performClick() }
                         clickDialog("OpenAI")
                         clickDialog(app.getString(android.R.string.ok))
-                        auth.select("oaiapp_second")
-                        auth.cancelSignIn()
                         withTimeout(5000) { auth.state.first { !it.busy } }
+                        assertEquals("", auth.state.value.signedIn)
+                        auth.select("oaiapp_second")
                         InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 3000)
                         assertEquals("key:openai", app.savedConnection())
                     } finally {

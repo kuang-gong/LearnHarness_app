@@ -3,6 +3,13 @@
 Reasoned has no app-operated backend or configured analytics/crash-upload service. Network features
 contact the selected third-party services directly. Their policies and retention rules still apply.
 
+## StudySteps M0 browser sign-in
+
+Starting a ChatGPT sign-in temporarily runs a short foreground service while the browser is
+open. It keeps the on-device callback available for up to 150 seconds. Android may show an
+ongoing sign-in notification. It contains no account information, authorization URL or code.
+A retry ends the old attempt. There is no need to paste a callback URL or share it with anyone.
+
 ## Stored on this device
 
 - Chats, drafts, submitted answers, confidence reports, learning plans, graph propositions/chains

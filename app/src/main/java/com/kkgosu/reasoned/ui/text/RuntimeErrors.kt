@@ -27,6 +27,12 @@ internal fun Context.runtimeError(reason: String): String = when (reason) {
     "chatgpt_sign_in_required", "chatgpt_http_401" -> getString(R.string.chatgpt_error_sign_in)
     in ChatGptAuth.TERMINAL_REFRESH -> getString(R.string.chatgpt_error_expired)
     "chatgpt_sign_in_timeout" -> getString(R.string.chatgpt_error_timeout)
+    "chatgpt_consent_declined" -> getString(R.string.chatgpt_error_declined)
+    "chatgpt_browser_unavailable" -> getString(R.string.chatgpt_error_browser)
+    "chatgpt_listener_unavailable" -> getString(R.string.chatgpt_error_listener)
+    "chatgpt_callback_invalid", "chatgpt_client_mismatch" -> getString(R.string.chatgpt_error_callback)
+    "chatgpt_sign_in_failed" -> getString(R.string.chatgpt_error_failed)
+    "chatgpt_account_limit" -> getString(R.string.chatgpt_error_accounts)
     "chatgpt_models_failed" -> getString(R.string.chatgpt_models_failed)
     "chatgpt_response_limit" -> getString(R.string.chatgpt_error_response_limit)
     else -> if (reason.startsWith("invalid_request:")) getString(

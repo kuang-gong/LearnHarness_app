@@ -123,6 +123,44 @@ class OAuthTest {
     }
 
     @Test
+    fun delayedBrowserRedirectSurvivesAnIdlePreconnection() = runBlocking {
+        val listener = LoopbackSignIn()
+        val pending = async { listener.await("current", null) }
+        withContext(Dispatchers.IO) {
+            Socket("127.0.0.1", listener.redirectUri.toHttpUrl().port).use {
+                val reply = callback(listener.redirectUri + "?state=current&code=fixture&client_id=oaiapp_fixture")
+                assertTrue(reply.startsWith("HTTP/1.1 200"))
+                assertTrue(reply.contains("Cache-Control: no-store"))
+                assertTrue(!reply.contains("fixture"))
+            }
+        }
+        assertEquals("fixture", withTimeout(3000) { pending.await() }.code)
+    }
+
+    @Test
+    fun timedOutListenerClosesEvenWithAnUnfinishedRequestAndRetryUsesFreshState() = runBlocking {
+        val old = LoopbackSignIn()
+        val oldPort = old.redirectUri.toHttpUrl().port
+        Socket("127.0.0.1", oldPort).use { slow ->
+            slow.getOutputStream().write("GET /auth/".toByteArray())
+            val result = kotlinx.coroutines.withTimeoutOrNull(200) { old.await("old", null) }
+            org.junit.Assert.assertNull(result)
+        }
+        try {
+            Socket("127.0.0.1", oldPort).close()
+            fail("Timed-out listener still bound")
+        } catch (_: java.net.ConnectException) {
+        }
+        val retry = LoopbackSignIn()
+        val pending = async { retry.await("fresh", "oaiapp_fixture") }
+        withContext(Dispatchers.IO) {
+            assertTrue(callback(retry.redirectUri + "?state=old&code=unused").startsWith("HTTP/1.1 400"))
+            assertTrue(callback(retry.redirectUri + "?state=fresh&code=accepted").startsWith("HTTP/1.1 200"))
+        }
+        assertEquals("accepted", withTimeout(3000) { pending.await() }.code)
+    }
+
+    @Test
     fun loopbackRejectsUnmatchedOrDuplicateStateAndCancellationClosesPort() = runBlocking {
         val listener = LoopbackSignIn()
         val pending = async { listener.await("expected", null) }

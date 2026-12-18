@@ -16,5 +16,7 @@ internal data class ChatGptStatus(
     val accounts: List<ChatGptAccount> = emptyList(),
     val active: String = "",
     val busy: Boolean = false,
+    val waitingForBrowser: Boolean = false,
+    val signedIn: String = "",
     val error: String = ""
 )

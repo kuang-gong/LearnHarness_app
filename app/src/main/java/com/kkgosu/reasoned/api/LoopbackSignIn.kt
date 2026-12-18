@@ -15,13 +15,15 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 internal class OAuthCallback(val code: String, val clientId: String)
 
-/** Loopback only, ephemeral port, bounded HTTP parsing, one matching callback and a five-minute deadline. */
+/** Loopback only, ephemeral port, bounded HTTP parsing, one matching callback per sign-in. */
 internal class LoopbackSignIn : Closeable {
     private val server =
-        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).apply { soTimeout = 1000 }
+        // Leave room for the real redirect behind speculative browser connections.
+        ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).apply { soTimeout = 1000 }
 
     @Volatile
     private var socket: Socket? = null
@@ -42,16 +44,19 @@ internal class LoopbackSignIn : Closeable {
                     peer.soTimeout = 1000
                     try {
                         val source = peer.getInputStream().source().buffer()
+                        source.timeout().deadline(2, TimeUnit.SECONDS)
                         val line = source.readUtf8LineStrict(8192).split(' ')
                         var headerBytes = 0
-                        var host = ""
+                        var host: String? = null
                         while (true) {
                             val header = source.readUtf8LineStrict(8192)
                             headerBytes += header.length + 2
                             if (headerBytes > 16384) throw IllegalArgumentException()
                             if (header.isEmpty()) break
-                            if (header.substringBefore(':').equals("Host", true)) host =
-                                header.substringAfter(':').trim()
+                            if (header.substringBefore(':').equals("Host", true)) {
+                                require(host == null)
+                                host = header.substringAfter(':').trim()
+                            }
                         }
                         val validRequest =
                             line.size == 3 && line[0] == "GET" && line[1].startsWith("/auth/callback?") && host == "127.0.0.1:${server.localPort}"
@@ -62,10 +67,21 @@ internal class LoopbackSignIn : Closeable {
                             state.toByteArray(),
                             url!!.queryParameter("state").orEmpty().toByteArray()
                         )
-                        val body =
-                            if (matched) "Sign-in received. You can return to StudySteps M0." else "This sign-in callback was not accepted."
-                        peer.getOutputStream()
-                            .write(("HTTP/1.1 ${if (matched) "200 OK" else "400 Bad Request"}\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body").toByteArray())
+                        val body = when {
+                            !matched -> "此授权链接无效，请回到 StudySteps M0 重新授权。"
+                            url?.queryParameter("error") != null -> "授权未完成，请回到 StudySteps M0。"
+                            else -> "已收到授权回调，请回到 StudySteps M0 完成登录。"
+                        }
+                        val status = if (matched) "200 OK" else "400 Bad Request"
+                        val reply = "HTTP/1.1 $status\r\nContent-Type: text/plain; charset=utf-8\r\n" +
+                            "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n" +
+                            "Content-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body"
+                        try {
+                            peer.getOutputStream().write(reply.toByteArray())
+                        } catch (_: IOException) {
+                            // A browser abandoning its response must not discard a received redirect.
+                            currentCoroutineContext().ensureActive()
+                        }
                         if (matched) {
                             if (url!!.queryParameter("error") != null) throw ProviderFailure("chatgpt_consent_declined")
                             val returnedId = url.queryParameter("client_id") ?: clientId
@@ -95,6 +111,10 @@ internal class LoopbackSignIn : Closeable {
     }
 
     override fun close() {
-        socket?.close(); server.close()
+        try {
+            server.close()
+        } finally {
+            socket?.close()
+        }
     }
 }

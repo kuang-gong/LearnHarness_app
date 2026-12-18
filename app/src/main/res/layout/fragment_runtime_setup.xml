@@ -67,6 +67,16 @@
                 android:textAppearance="@style/TextAppearance.Harness.Meta" />
 
             <Button
+                android:id="@+id/runtime_chatgpt_retry"
+                style="@style/Widget.Harness.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_16"
+                android:layout_marginBottom="@dimen/space_8"
+                android:text="@string/chatgpt_retry"
+                android:visibility="gone" />
+
+            <Button
                 android:id="@+id/runtime_chatgpt_sign_in"
                 style="@style/Widget.Harness.Button"
                 android:layout_width="match_parent"
@@ -248,6 +258,7 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="@dimen/space_16"
             android:layout_marginTop="@dimen/space_8"
+            android:id="@+id/runtime_model_note"
             android:text="@string/provider_model_note"
             android:textAppearance="@style/TextAppearance.Harness.Meta" />
 

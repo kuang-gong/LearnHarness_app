@@ -4,7 +4,44 @@ This is a personal Android feasibility build. The local acceptance run on 2026-1
 synthetic model responses only. No live model, paid API call, ChatGPT sign-in or real account
 was used. Both provider routes still require an owner-authorized test on a phone.
 
-## Build under test
+## 0.0.2-m0 browser sign-in repair
+
+Use the [0.0.2 M0 release](https://github.com/kuang-gong/LearnHarness_app/releases/tag/v0.0.2-m0)
+for phone testing. It has version code 2 and the same package and signing certificate as 0.0.1.
+The signed APK is 10,076,066 bytes. Its SHA-256 is
+`ece3a2ee590ec6dcf09df78cc41a525c428002677b28400be38f0c20bdc0e663`.
+
+The reported browser failure was an HTTP timeout at the phone's own loopback address.
+The prior UI hid pending authorization until an account existed and ignored repeat selection.
+A timeout alone cannot distinguish background suspension, browser behavior or VPN filtering.
+
+- While waiting, use the retry button or select the subscription again. The old callback
+  closes and a fresh authorization page opens. Use only the newest page.
+- A short foreground service keeps the loopback listener active for up to 150 seconds.
+  Return to the app when the browser acknowledges the callback. A failed attempt leaves a
+  retry action. Cancelling preserves the previously selected connection.
+- If the same loopback timeout recurs, check whether the phone browser or VPN blocks local
+  connections, or try a different trusted default browser. Never send the full URL, code or keys.
+
+### Local checks for 0.0.2
+
+The offline Android 16 emulator covered an interrupted first sign-in, screen recreation,
+reselecting the subscription, immediate retry, refusal of stale requests, a callback after
+12 seconds with the activity stopped, declined consent, expiry of the full 150-second
+deadline, cancellation and service cleanup. Choosing an incomplete registration after a simulated exchange failure
+reopened the browser and left the previous provider unchanged. A separate local fixture completed the second
+account's token and identity checks. No account or authorization URL from a user was used.
+To exercise the full wait in `ChatGptRetryJourneyTest`, pass `-e waitForAuthTimeout true` to
+the instrumentation runner on a disposable offline emulator.
+
+The JVM suite passed 120 tests and skipped two. Android instrumentation passed 130
+tests and skipped six. Neither suite had failures.
+Both lint variants had zero errors and 98 warnings. The release passed v2/v3 signing, ZIP alignment, R8 sample removal and all
+40 pinned asset checks. The Android 16 emulator upgraded the signed 0.0.1 APK in place, retained
+the original install time, launched 0.0.2 and displayed the subscription entry.
+Phone browser behavior, subscription eligibility and live inference remain unverified.
+
+## 0.0.1-m0 baseline build
 
 | Property | Value |
 | --- | --- |
