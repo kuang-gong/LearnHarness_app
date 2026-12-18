@@ -19,6 +19,7 @@ import com.kkgosu.reasoned.controllers.KnowledgeExtraction
 import com.kkgosu.reasoned.controllers.SessionRuntime
 import com.kkgosu.reasoned.storage.CredentialStore
 import com.kkgosu.reasoned.storage.ModelCatalog
+import com.kkgosu.reasoned.storage.ProbeMedia
 import com.kkgosu.reasoned.storage.SessionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +29,7 @@ class ReasonedApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ProbeMedia.cleanAfterRestart(this)
         Providers.load(this)
         pinLegacyCustomEndpoint()
         // Include the scanner activity; fragment navigation must not interrupt device presence.
@@ -193,7 +195,8 @@ class ReasonedApplication : Application() {
     private val runtimeDelegate = lazy {
         SessionRuntime(
             this, sessions, provider(Connections.key("openai")),
-            afterTurn = { extraction.start(it, automatic = true) }, providerFor = ::provider
+            // M0 keeps graph extraction manual, including in the inherited general lesson UI.
+            providerFor = ::provider
         )
     }
     internal val runtime by runtimeDelegate

@@ -2,7 +2,7 @@ package com.kkgosu.reasoned
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
 import androidx.core.content.FileProvider
@@ -73,6 +73,24 @@ class ProbeMediaTest {
             assertNull(ExifInterface(jpg.inputStream()).getAttribute(ExifInterface.TAG_MAKE))
             assertTrue(temp.listFiles().isNullOrEmpty())
         } finally { file.delete() }
+    }
+
+    @Test fun aRestartCleansOnlyOrphanedMedia() {
+        val photos = File(app.cacheDir, "m0-photo").apply { mkdirs() }
+        val now = System.currentTimeMillis()
+        val interrupted = File.createTempFile("page-", ".pdf", temp.apply { mkdirs() })
+        val old = File.createTempFile("shot-", ".jpg", photos)
+        val pending = File.createTempFile("shot-", ".jpg", photos)
+        val unrelated = File.createTempFile("other-", ".jpg", photos)
+        try {
+            assertTrue(old.setLastModified(now - 2 * 86400000L))
+            assertTrue(unrelated.setLastModified(now - 2 * 86400000L))
+            ProbeMedia.cleanAfterRestart(app, now)
+            assertFalse(interrupted.exists())
+            assertFalse(old.exists())
+            assertTrue(pending.exists())
+            assertTrue(unrelated.exists())
+        } finally { listOf(interrupted, old, pending, unrelated).forEach { it.delete() } }
     }
 
     @Test fun rejectsUnsharedFilesAndInvalidInputsWithoutKeepingCopies() {

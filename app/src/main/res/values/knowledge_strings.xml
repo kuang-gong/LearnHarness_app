@@ -22,7 +22,7 @@
     <string name="knowledge_complete">Graph updated: %1$d new propositions, %2$d new arguments</string>
     <string name="knowledge_interrupted">Graph update stopped. Saved batches remain; pending messages can be processed later.</string>
     <string name="knowledge_error">Graph update stopped (%1$s). Teaching is unaffected; unprocessed messages remain pending.</string>
-    <string name="knowledge_empty">Your map starts with a lesson. Use Update knowledge graph in the session menu, or wait for automatic updates after about 4,096 new teaching tokens. Questions, answers and plans are excluded.</string>
+    <string name="knowledge_empty">Your map starts with a lesson. Use Update knowledge graph in the session menu to request a manual update. Questions, answers and plans are excluded.</string>
     <string name="knowledge_sample">Sample graph</string>
     <string name="knowledge_real">My knowledge graph</string>
     <string name="knowledge_tokens">Graph usage (separate): %1$d input, %2$d output tokens</string>

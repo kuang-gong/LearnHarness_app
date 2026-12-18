@@ -15,8 +15,10 @@ markwon = "4.6.2"
 jsoup = "1.21.2"
 zxing = "4.3.0"
 pdfbox = "2.0.27.0"
+exifinterface = "1.4.1"
 
 [libraries]
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 pdfbox = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 appkit = { module = "me.grishka.appkit:appkit", version.ref = "appkit" }
 litex-recyclerview = { module = "me.grishka.litex:recyclerview", version.ref = "litexRecyclerView" }

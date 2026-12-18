@@ -45,6 +45,7 @@ dependencies {
     implementation libs.okhttp
     implementation libs.jsoup
     implementation libs.pdfbox
+    implementation libs.androidx.exifinterface
     implementation libs.zxing
     implementation libs.nimbus
     implementation libs.markwon.core

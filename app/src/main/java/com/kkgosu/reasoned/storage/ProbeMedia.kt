@@ -9,7 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Base64
@@ -27,6 +27,21 @@ internal class ProbeMedia(context: Context) {
     private val app = context.applicationContext
     private val cache = File(app.cacheDir, "m0-docs").apply { mkdirs() }
     private val random = SecureRandom()
+
+    companion object {
+        // Remove only M0-owned leftovers after a killed process. An external camera might
+        // still be writing a pending capture, so leave recent captures for result delivery.
+        fun cleanAfterRestart(context: Context, now: Long = System.currentTimeMillis()) {
+            val temporary = Regex("""(page-[0-9]+\.pdf|photo-[0-9]+\.img)""")
+            val shot = Regex("""shot-[0-9]+\.jpg""")
+            File(context.cacheDir, "m0-docs").listFiles()?.forEach {
+                if (it.isFile && temporary.matches(it.name)) it.delete()
+            }
+            File(context.cacheDir, "m0-photo").listFiles()?.forEach {
+                if (it.isFile && shot.matches(it.name) && now - it.lastModified() > 24 * 60 * 60 * 1000L) it.delete()
+            }
+        }
+    }
 
     class Preview(val input: StudyProbe.Input, val bitmap: Bitmap, val pages: Int, val sample: Boolean)
 
