@@ -31,7 +31,7 @@ fs.writeFileSync(path.join(root, "graph/chains.jsonl"), "");
 fs.writeFileSync(path.join(root, "graph/format.json"), '{"version":1,"opaque":"LAN_FORMAT"}');
 const lan = createLessonLan(root, { name: "Synthetic LAN acceptance library", lessons: () => fs.readdirSync(path.join(root, "chats")).map(file => JSON.parse(fs.readFileSync(path.join(root, "chats", file), "utf8"))).map(c => ({ id: c.id, title: c.title })), idle() {}, changed() {} });
 const remote = "/data/local/tmp/reasoned-lan-fixture.json";
-const pkg = "com.kkgosu.reasoned.debug";
+const pkg = "io.github.kuanggong.learnharness.m0.debug";
 try {
 	await lan.start("127.0.0.1");
 	const pairing = await lan.pairing("127.0.0.1");
@@ -40,7 +40,7 @@ try {
 	fs.writeFileSync(fixture, JSON.stringify({ connection: connection.href }), { mode: 0o600 });
 	await adb("push", fixture, remote);
 	await adb("shell", "run-as", pkg, "cp", remote, "files/lesson-lan-fixture.json");
-	const result = await adb("shell", "am", "instrument", "-w", "-r", "-e", "class", "com.kkgosu.reasoned.LessonLanBridgeTest", "com.kkgosu.reasoned.debug.test/androidx.test.runner.AndroidJUnitRunner");
+	const result = await adb("shell", "am", "instrument", "-w", "-r", "-e", "class", "com.kkgosu.reasoned.LessonLanBridgeTest", "io.github.kuanggong.learnharness.m0.debug.test/androidx.test.runner.AndroidJUnitRunner");
 	process.stdout.write(result.stdout);
 	assert.match(result.stdout, /OK \(1 test\)/, "Instrumentation did not report success");
 	assert.doesNotMatch(result.stdout, /FAILURES|INSTRUMENTATION_FAILED|AssumptionViolated|status: -3/);

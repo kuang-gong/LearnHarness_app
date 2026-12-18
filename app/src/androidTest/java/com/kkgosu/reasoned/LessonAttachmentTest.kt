@@ -63,7 +63,7 @@ class LessonAttachmentTest {
 
     @Test fun attachPreviewRestoreAndRemoveDoesNotStartLearning() = runBlocking {
         val fixture = RuntimeSession(goal = "[Authored attachment journey]", model = "fixture")
-        val original = File(app.cacheDir, "updates/authored-${fixture.id}.pdf").apply { parentFile!!.mkdirs() }
+        val original = File(app.cacheDir, "m0-photo/fixtures/authored-${fixture.id}.pdf").apply { parentFile!!.mkdirs() }
         authoredPdf(original)
         app.sessions.save(fixture)
         try {
@@ -113,7 +113,7 @@ class LessonAttachmentTest {
                     val fragment = activity.fragmentManager.fragments.filterIsInstance<RuntimeSessionFragment>().single()
                     // SAF delivers its result before onShown recreates the foreground scope.
                     fragment.onActivityResult(151, Activity.RESULT_OK, Intent().setData(
-                        FileProvider.getUriForFile(app, "${app.packageName}.updates", original)))
+                        FileProvider.getUriForFile(app, "${app.packageName}.probe", original)))
                     assertTrue(app.sessions.load(fixture.id)!!.files.isEmpty())
                 }
                 scenario.moveToState(Lifecycle.State.RESUMED)
@@ -172,7 +172,7 @@ class LessonAttachmentTest {
         withTimeout(25_000) {
             val owner = UUID.randomUUID().toString()
             val documents = LessonDocuments(app)
-            val directory = File(app.cacheDir, "updates").apply { mkdirs() }
+            val directory = File(app.cacheDir, "m0-photo/fixtures").apply { mkdirs() }
             val pdf = File(directory, "authored-$owner.pdf")
             val text = File(directory, "authored-$owner.txt")
             val empty = File(directory, "empty-$owner.txt")
@@ -180,7 +180,7 @@ class LessonAttachmentTest {
             authoredPdf(pdf)
             text.writeText("[Authored offline source] ".repeat(800))
             empty.writeBytes(byteArrayOf())
-            fun uri(file: File) = FileProvider.getUriForFile(app, "${app.packageName}.updates", file)
+            fun uri(file: File) = FileProvider.getUriForFile(app, "${app.packageName}.probe", file)
             try {
                 val files = documents.importFiles(owner, listOf(uri(pdf), uri(text)), false, emptyList())
                 assertEquals(2, files.size); assertEquals(2, files[0].pages); assertEquals(0, files[1].pages)

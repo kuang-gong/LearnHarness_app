@@ -318,7 +318,7 @@ class ProviderSetupTest {
         val endpoint = Connections.endpointId(url)
         val connection = app.saveCustomEndpoint(url, false)
         val credentials = app.credentialStore(requireNotNull(app.providerConfig(connection)).credentialId)
-        val source = File(app.cacheDir, "updates/$endpoint.txt")
+        val source = File(app.cacheDir, "m0-photo/fixtures/$endpoint.txt")
         try {
             source.parentFile!!.mkdirs()
             source.writeText("Authored example: slope")
@@ -334,7 +334,7 @@ class ProviderSetupTest {
                     activity.findViewById<EditText>(R.id.runtime_goal).setText("Learn about slopes")
                     val fragment = activity.fragmentManager.fragments.filterIsInstance<NewSessionFragment>().single()
                     fragment.onActivityResult(151, Activity.RESULT_OK, Intent().setData(
-                        FileProvider.getUriForFile(app, "${app.packageName}.updates", source)))
+                        FileProvider.getUriForFile(app, "${app.packageName}.probe", source)))
                 }
                 settle()
                 scenario.onActivity { activity ->
