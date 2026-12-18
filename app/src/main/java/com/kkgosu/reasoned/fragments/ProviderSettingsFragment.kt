@@ -21,6 +21,7 @@ import com.kkgosu.reasoned.api.Connections
 import com.kkgosu.reasoned.api.ProviderFailure
 import com.kkgosu.reasoned.api.Providers
 import com.kkgosu.reasoned.api.WireProvider
+import com.kkgosu.reasoned.controllers.ProbeTarget
 import com.kkgosu.reasoned.model.ChatGptStatus
 import com.kkgosu.reasoned.ui.ChoiceBottomSheet
 import com.kkgosu.reasoned.ui.adapters.rowLabel
@@ -41,6 +42,14 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
     private var scope: CoroutineScope? = null
     private var dialog: Dialog? = null
     private var pendingPlan = false
+    private val probeOnly get() = arguments?.getBoolean("probe") == true
+
+    // Entering M0 setup must not change the saved default or suggest an unsupported provider.
+    private fun initialConnection(): String {
+        val saved = app.savedConnection()
+        if (!probeOnly || Connections.isPlan(saved) || Connections.custom(saved)) return saved
+        return Connections.key(Connections.CUSTOM)
+    }
     private lateinit var app: ReasonedApplication
     private val preferences get() = app.providerPreferences
     private var connection = Connections.key("openai")
@@ -54,6 +63,15 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         setTitle(R.string.settings_providers)
         val views = inflater.inflate(R.layout.fragment_runtime_setup, container, false)
         pageView = views
+        if (probeOnly) {
+            views.findViewById<TextView>(R.id.provider_intro).setText(R.string.probe_setup_intro)
+            views.findViewById<View>(R.id.research_settings_group).visibility = View.GONE
+            val address = views.findViewById<View>(R.id.runtime_custom_fields)
+            val column = address.parent as ViewGroup
+            val keyFields = views.findViewById<View>(R.id.runtime_api_fields)
+            column.removeView(address)
+            column.addView(address, column.indexOfChild(keyFields))
+        }
         val key = views.findViewById<EditText>(R.id.runtime_key)
         val customUrl = views.findViewById<EditText>(R.id.runtime_custom_url)
         val keyless = views.findViewById<CheckBox>(R.id.runtime_custom_keyless)
@@ -120,6 +138,16 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             if (value.isEmpty() && provider.id != Connections.CUSTOM) {
                 key.error = key.context.getString(R.string.runtime_key_invalid); return@setOnClickListener
             }
+            if (probeOnly && (provider.baseUrl != customUrl.text.toString().trim().trimEnd('/') ||
+                    keyless.isChecked != provider.keyless)) {
+                customUrl.error = getString(R.string.probe_save_address)
+                customUrl.requestFocus()
+                return@setOnClickListener
+            }
+            if (probeOnly && value.isEmpty()) {
+                key.error = getString(R.string.runtime_key_hint)
+                return@setOnClickListener
+            }
             val minimum = if (provider.id == Connections.CUSTOM) 1 else 16
             if (value.isNotEmpty() && (value.length !in minimum..512 || value.any { it.code !in 33..126 })) {
                 key.error = key.context.getString(if (provider.id == Connections.CUSTOM) R.string.runtime_custom_key_invalid else R.string.runtime_key_invalid)
@@ -153,6 +181,10 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         }
         views.findViewById<Button>(R.id.runtime_custom_save).setOnClickListener {
             val url = customUrl.text.toString().trim().trimEnd('/')
+            if (probeOnly && !ProbeTarget.validEndpoint(url)) {
+                customUrl.error = getString(R.string.probe_bad_url)
+                return@setOnClickListener
+            }
             if (!Connections.customUrl(url)) {
                 customUrl.error = customUrl.context.getString(R.string.provider_custom_invalid); return@setOnClickListener
             }
@@ -192,7 +224,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                 render(views)
             }
         }
-        connection = app.savedConnection()
+        connection = initialConnection()
         render(views)
         return views
     }
@@ -248,7 +280,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         )
         entries += (custom ?: Connections.key(Connections.CUSTOM)) to
             if (custom == null) getString(R.string.provider_custom) else app.providerLabel(custom)
-        val providers = Providers.all()
+        val providers = if (probeOnly) emptyList() else Providers.all()
         val saved = withContext(Dispatchers.IO) {
             providers.filter { app.credentialStore(it.credentialId).hasSavedKey() }.mapTo(hashSetOf()) { it.id }
         }
@@ -402,6 +434,12 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             model.isEmpty() -> views.context.getString(R.string.provider_model_none)
             else -> app.modelCatalog.model(connection, model)?.name ?: model
         }
+        if (probeOnly) {
+            val pending = !usePlan && !Connections.custom(connection)
+            if (pending) views.findViewById<Button>(R.id.runtime_provider).setText(R.string.probe_choose_connection)
+            if (pending || provider?.keyless == true) views.findViewById<View>(R.id.runtime_api_fields).visibility = View.GONE
+            views.findViewById<Button>(R.id.runtime_model).isEnabled = !pending
+        }
         if (usePlan) renderPlan(views, state)
     }
 
@@ -446,7 +484,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val views = pageView ?: return
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        connection = app.savedConnection()
+        connection = initialConnection()
         scope?.launch {
             app.chatGpt.state.collect { state ->
                 if (pendingPlan && !state.busy) {

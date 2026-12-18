@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="runtime_key">API key</string>
-    <string name="runtime_key_hint">Enter API key</string>
-    <string name="runtime_key_saved">Key saved.</string>
-    <string name="runtime_key_absent">No API key saved.</string>
+    <string name="runtime_key">API 密钥</string>
+    <string name="runtime_key_hint">输入个人 API 密钥</string>
+    <string name="runtime_key_saved">已保存密钥。</string>
+    <string name="runtime_key_absent">尚未保存密钥。</string>
     <string name="runtime_key_invalid">Use 16–512 printable characters.</string>
     <string name="runtime_custom_key_invalid">Use 1–512 printable characters.</string>
-    <string name="runtime_save_key">Save key</string>
-    <string name="runtime_forget_key">Forget API key</string>
-    <string name="runtime_model">Model</string>
-    <string name="runtime_model_hint">Enter a model ID</string>
+    <string name="runtime_save_key">保存密钥</string>
+    <string name="runtime_forget_key">删除此连接的密钥</string>
+    <string name="runtime_model">模型</string>
+    <string name="runtime_model_hint">模型 ID</string>
     <string name="runtime_model_invalid">Enter a valid model ID.</string>
     <string name="runtime_instructions_hint">Preferred language, pace or explanation style…</string>
     <string name="runtime_goal_hint">Enter a topic or describe your goal…</string>
@@ -74,9 +74,9 @@
     <string name="runtime_thinking_selected">Thinking: %1$s</string>
     <string name="runtime_thinking_unknown">Thinking levels unknown. Auto uses the provider’s default.</string>
     <string name="runtime_thinking_unavailable">This model has no selectable thinking levels.</string>
-    <string name="runtime_models_loading">Loading models…</string>
-    <string name="runtime_models_empty">The provider returned no models.</string>
-    <string name="runtime_models_updated">Model list updated.</string>
+    <string name="runtime_models_loading">正在加载模型…</string>
+    <string name="runtime_models_empty">服务未返回可用模型。</string>
+    <string name="runtime_models_updated">已更新模型列表。</string>
     <string name="runtime_models_key_error">The provider rejected the API key. Check it in Providers &amp; models.</string>
     <string name="runtime_generating">Generating answer…</string>
     <string name="runtime_tokens_reported">Recorded usage: %1$d input, %2$d output tokens. Interrupted calls may be missing.</string>

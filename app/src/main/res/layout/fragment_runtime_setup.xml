@@ -12,6 +12,7 @@
         android:paddingVertical="@dimen/space_16">
 
         <TextView
+            android:id="@+id/provider_intro"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="@dimen/space_16"
@@ -260,60 +261,67 @@
             android:accessibilityLiveRegion="polite"
             android:textAppearance="@style/TextAppearance.Harness.Meta" />
 
-        <TextView
+        <LinearLayout
+            android:id="@+id/research_settings_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/space_16"
-            android:layout_marginTop="@dimen/space_16"
-            android:gravity="center_vertical|start"
-            android:text="@string/research_settings"
-            android:textAppearance="@style/TextAppearance.Harness.Section" />
+            android:orientation="vertical">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/space_16"
-            android:text="@string/research_key_note"
-            android:textAppearance="@style/TextAppearance.Harness.Meta" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_16"
+                android:layout_marginTop="@dimen/space_16"
+                android:gravity="center_vertical|start"
+                android:text="@string/research_settings"
+                android:textAppearance="@style/TextAppearance.Harness.Section" />
 
-        <EditText
-            android:id="@+id/research_key"
-            style="@style/Widget.Harness.Input"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/space_16"
-            android:layout_marginTop="@dimen/space_16"
-            android:gravity="center_vertical|start"
-            android:hint="@string/research_key_hint"
-            android:importantForAutofill="noExcludeDescendants"
-            android:inputType="textPassword"
-            android:maxLength="512"
-            android:saveEnabled="false"
-            android:singleLine="true" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_16"
+                android:text="@string/research_key_note"
+                android:textAppearance="@style/TextAppearance.Harness.Meta" />
 
-        <Button
-            android:id="@+id/research_save_key"
-            style="@style/Widget.Harness.Button.Secondary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/space_16"
-            android:layout_marginTop="@dimen/space_8"
-            android:text="@string/research_save_key" />
+            <EditText
+                android:id="@+id/research_key"
+                style="@style/Widget.Harness.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_16"
+                android:layout_marginTop="@dimen/space_16"
+                android:gravity="center_vertical|start"
+                android:hint="@string/research_key_hint"
+                android:importantForAutofill="noExcludeDescendants"
+                android:inputType="textPassword"
+                android:maxLength="512"
+                android:saveEnabled="false"
+                android:singleLine="true" />
 
-        <Button
-            android:id="@+id/research_forget_key"
-            style="@style/Widget.Harness.Navigation.Settings"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/research_forget_key" />
+            <Button
+                android:id="@+id/research_save_key"
+                style="@style/Widget.Harness.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_16"
+                android:layout_marginTop="@dimen/space_8"
+                android:text="@string/research_save_key" />
 
-        <TextView
-            android:id="@+id/research_key_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/space_16"
-            android:accessibilityLiveRegion="polite"
-            android:textAppearance="@style/TextAppearance.Harness.Meta" />
+            <Button
+                android:id="@+id/research_forget_key"
+                style="@style/Widget.Harness.Navigation.Settings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/research_forget_key" />
+
+            <TextView
+                android:id="@+id/research_key_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/space_16"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/TextAppearance.Harness.Meta" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/runtime_chatgpt_actions"

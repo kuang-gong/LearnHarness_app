@@ -3,7 +3,7 @@
     <string name="probe_title">学习验证</string>
     <string name="probe_home">教材学习与拍题</string>
     <string name="probe_general">新建通用会话</string>
-    <string name="probe_empty">学一页教材，试一道题\n\n打开下方的学习验证，先用内置样例体验。\n全程可断网，也无需登录。</string>
+    <string name="probe_empty">学一页教材，试一道题\n\n点击下方“教材学习与拍题”，用内置样例体验。\n离线演示无需登录。</string>
     <string name="probe_book">教材讲解</string>
     <string name="probe_hint">拍题提示 · H1</string>
     <string name="probe_prev">上一页</string>
@@ -28,7 +28,7 @@
     <string name="probe_live_title">手机联网验证</string>
     <string name="probe_setup">设置连接</string>
     <string name="probe_send">选择测试</string>
-    <string name="probe_no_connection">选择自定义 API 或 ChatGPT 订阅，并指定模型。</string>
+    <string name="probe_no_connection">请选择自定义 API 或 ChatGPT 订阅，完成授权并指定模型。</string>
     <string name="probe_ready">%1$s\n模型  %2$s</string>
     <string name="probe_plan">ChatGPT 订阅 · %1$s</string>
     <string name="probe_custom">自定义 API · %1$s</string>
@@ -54,7 +54,7 @@
     <string name="probe_image">读图 · 核对四位数字</string>
     <string name="probe_confirm">确认本次请求</string>
     <string name="probe_destination">%1$s\n%2$s\n\n%3$s\n不含学习历史。将发起一次模型请求，可能产生 API 费用或消耗订阅额度。</string>
-    <string name="probe_send_image">将发送中文测试指令和上方预览的一张图片，图中校验码为 %1$s。</string>
+    <string name="probe_send_image">将发送中文测试指令和当前预览的一张图片，图中校验码为 %1$s。</string>
     <string name="probe_send_text">只发送固定测试短语和指令，不发送图片。</string>
     <string name="probe_once">确认发送一次</string>
     <string name="probe_cancel">取消</string>
@@ -76,9 +76,13 @@
     <string name="probe_success_tool">工具名和参数均已核对。</string>
     <string name="probe_success_image">模型读出的校验码为 %1$s，与图片一致。</string>
     <string name="probe_success_study">图中校验码与工具参数均已核对。</string>
-    <string name="probe_photo_tip">题面和自己的尝试请拍在同一张图里。</string>
+    <string name="probe_photo_tip">拍照时请把题面和自己的尝试放在同一张图里。</string>
     <string name="probe_jump_title">跳到指定页</string>
     <string name="probe_jump_hint">输入 1 至 %1$d 的页码</string>
     <string name="probe_jump_action">跳转</string>
     <string name="probe_jump_description">%1$s，点按跳页</string>
+    <string name="probe_setup_intro">M0 只测试两种连接。点击下方连接切换到 ChatGPT 订阅，或先保存自定义 API 地址，再保存密钥。选好模型后返回学习验证。</string>
+    <string name="probe_bad_url">请填写 HTTPS 基础地址，不含账号、密码、查询参数或 /chat/completions。</string>
+    <string name="probe_choose_connection">选择连接 · 自定义 API 或 ChatGPT 订阅</string>
+    <string name="probe_save_address">请先保存地址和密钥选项，再输入密钥。</string>
 </resources>

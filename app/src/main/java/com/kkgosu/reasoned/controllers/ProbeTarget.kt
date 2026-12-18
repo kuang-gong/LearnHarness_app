@@ -23,6 +23,12 @@ internal class ProbeTarget private constructor(
     }
 
     companion object {
+        fun validEndpoint(value: String): Boolean {
+            val url = value.toHttpUrlOrNull() ?: return false
+            return Connections.customUrl(value) && url.isHttps && url.username.isEmpty() && url.password.isEmpty() &&
+                !value.contains('\\') && !url.encodedPath.endsWith("/chat/completions", ignoreCase = true)
+        }
+
         suspend fun selected(app: ReasonedApplication): ProbeTarget? = withContext(Dispatchers.IO) {
             val connection = app.savedConnection()
             val model = app.savedModel(connection)
@@ -38,7 +44,7 @@ internal class ProbeTarget private constructor(
             if (!Connections.custom(connection)) return@withContext null
             val config = app.providerConfig(connection) ?: return@withContext null
             val url = config.baseUrl.toHttpUrlOrNull() ?: return@withContext null
-            if (!url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty() ||
+            if (!validEndpoint(config.baseUrl) ||
                 Connections.endpointId(config.baseUrl) != Connections.customId(connection)) return@withContext null
             if (!config.keyless && !app.credentialStore(config.credentialId).hasSavedKey()) return@withContext null
             ProbeTarget(connection, model, url.newBuilder().encodedPath("/").build().toString().trimEnd('/'), config.keyless)

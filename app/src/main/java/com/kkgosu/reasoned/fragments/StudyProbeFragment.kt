@@ -57,6 +57,7 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
     private var target: ProbeTarget? = null
     private var loading = false
     private var running = false
+    private var liveRequest = false
     private val book get() = task == Task.PAGE
 
     private fun button(id: Int) = requireNotNull(root).findViewById<Button>(id)
@@ -89,7 +90,7 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
         button(R.id.probe_pick).setOnClickListener { pick() }
         button(R.id.probe_sample).setOnClickListener { display(null, 1) }
         button(R.id.probe_run).setOnClickListener { preview?.takeIf { it.sample }?.let { runCheck(it) } }
-        button(R.id.probe_setup).setOnClickListener { Nav.go(activity, ProviderSettingsFragment::class.java, null) }
+        button(R.id.probe_setup).setOnClickListener { openSettings() }
         button(R.id.probe_send).setOnClickListener { if (running) stop() else choose() }
         image().setOnClickListener {
             val bitmap = preview?.bitmap ?: return@setOnClickListener
@@ -132,7 +133,8 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
         }
         label(R.id.probe_note).apply {
             visibility = if (ready) View.VISIBLE else View.GONE
-            text = getString(if (sample) R.string.probe_local_note else R.string.probe_real_note)
+            text = getString(if (sample) R.string.probe_local_note else R.string.probe_real_note) +
+                if (book) "" else "\n" + getString(R.string.probe_photo_tip)
         }
         image().visibility = if (ready) View.VISIBLE else View.GONE
         button(R.id.probe_send).apply {
@@ -215,6 +217,10 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
         Check.STUDY -> if (book) R.string.probe_choose_book else R.string.probe_choose_hint
     })
 
+    private fun openSettings() {
+        Nav.go(activity, ProviderSettingsFragment::class.java, Bundle().apply { putBoolean("probe", true) })
+    }
+
     private fun choose() {
         val item = preview ?: return
         val connection = target
@@ -222,7 +228,7 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
             dialog = AlertDialog.Builder(activity).setTitle(R.string.probe_live_title)
                 .setMessage(R.string.probe_not_ready).setNegativeButton(R.string.probe_cancel, null)
                 .setPositiveButton(R.string.probe_setup) { _, _ ->
-                    Nav.go(activity, ProviderSettingsFragment::class.java, null)
+                    openSettings()
                 }.show()
             return
         }
@@ -247,6 +253,7 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
         val application = app
         val offline = connection == null
         running = true
+        liveRequest = !offline
         draw()
         message(getString(if (offline) R.string.probe_working else R.string.probe_live_working))
         operation = scope?.launch {
@@ -316,7 +323,7 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
         if (!running) return
         operation?.cancel()
         running = false
-        message(getString(R.string.probe_stopped))
+        message(if (liveRequest) getString(R.string.probe_stopped) else "")
         draw()
     }
 
@@ -400,6 +407,7 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
 
     override fun onStop() {
         stop()
+        dialog?.dismiss()
         super.onStop()
     }
 
