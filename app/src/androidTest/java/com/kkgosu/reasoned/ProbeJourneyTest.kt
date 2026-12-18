@@ -27,6 +27,7 @@ import com.kkgosu.reasoned.storage.ProbeMedia
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,18 +39,25 @@ import java.util.UUID
 class ProbeJourneyTest {
     private val app get() = ApplicationProvider.getApplicationContext<ReasonedApplication>()
 
-    private fun ActivityScenario<MainActivity>.await(condition: MainActivity.() -> Boolean) = runBlocking {
-        withTimeout(8000) {
-            var ready = false
+    private fun settle() = InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(450, 5000)
+
+    private fun ActivityScenario<MainActivity>.await(
+        step: String = "Expected screen state", condition: MainActivity.() -> Boolean
+    ) = runBlocking {
+        var ready = false
+        withTimeoutOrNull(10000) {
             while (!ready) {
                 onActivity { ready = it.condition() }
                 if (!ready) delay(30)
             }
         }
+        assertTrue(step, ready)
     }
 
     private fun ActivityScenario<MainActivity>.click(id: Int) {
-        await { findViewById<View>(id)?.let { it.isShown && it.isEnabled } == true }
+        await("Waiting for " + app.resources.getResourceEntryName(id)) {
+            findViewById<View>(id)?.let { it.isShown && it.isEnabled && it.isLaidOut && it.hasWindowFocus() } == true
+        }
         onActivity {
             val control = it.findViewById<View>(id)
             // A RadioGroup consumes the checked change without registering a click listener.
@@ -57,6 +65,7 @@ class ProbeJourneyTest {
             if (control is RadioButton) assertTrue(control.isChecked)
             else assertTrue(it.resources.getResourceEntryName(id), clicked)
         }
+        if (id == R.id.home_probe) settle()
     }
 
     private fun MainActivity.text(id: Int) = findViewById<TextView>(id)?.text?.toString().orEmpty()
@@ -115,7 +124,11 @@ class ProbeJourneyTest {
                 ui.click(R.id.probe_send)
                 dialog(R.string.probe_not_ready, false)
                 dialog(R.string.probe_setup, true)
-                ui.await { findViewById<View>(R.id.runtime_custom_url)?.isShown == true }
+                ui.await("Settings is the active window") {
+                    findViewById<View>(R.id.runtime_custom_url)?.let { it.isShown && it.hasWindowFocus() } == true
+                }
+                // Wait for AppKit's onShown and local credential state before editing the form.
+                settle()
                 ui.onActivity {
                     assertFalse(it.findViewById<View>(R.id.research_key).isShown)
                     assertFalse(it.findViewById<View>(R.id.runtime_key).isShown)
@@ -128,10 +141,17 @@ class ProbeJourneyTest {
                     it.findViewById<View>(R.id.runtime_custom_keyless).performClick()
                     it.findViewById<Button>(R.id.runtime_custom_save).performClick()
                 }
-                ui.await { app.savedConnection() == connection && text(R.id.runtime_provider).contains(".invalid") }
+                ui.await("Custom endpoint saved and rendered") {
+                    app.savedConnection() == connection && text(R.id.runtime_provider).contains(".invalid")
+                }
+                assertTrue(app.providerConfig(connection)?.keyless == true)
+                settle()
                 app.saveConnection(connection, "demo-model")
                 ui.onActivity { it.onBackPressed() }
-                ui.await { text(R.id.probe_connection).contains("demo-model") }
+                ui.await("Model is selected after returning from settings") {
+                    text(R.id.probe_connection).contains("demo-model")
+                }
+                settle()
                 ui.click(R.id.probe_send)
                 dialog(R.string.probe_choose_book, true)
                 dialog(R.string.probe_confirm, false)
