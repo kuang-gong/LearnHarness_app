@@ -1,9 +1,9 @@
 <resources>
-    <string name="graph_search">Search concepts…</string>
+    <string name="graph_search">搜索知识点…</string>
     <string name="graph_browse">Browse</string>
     <string name="graph_sessions">Sessions</string>
     <string name="graph_no_sessions">No sessions recorded.</string>
-    <string name="graph_loading">Loading knowledge graph…</string>
+    <string name="graph_loading">正在加载知识图谱…</string>
     <string name="graph_zoom_out">Zoom out</string>
     <string name="graph_zoom_in">Zoom in</string>
     <string name="graph_fit">Fit graph</string>

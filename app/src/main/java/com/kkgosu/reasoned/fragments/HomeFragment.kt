@@ -101,6 +101,10 @@ class HomeFragment : ToolbarFragment(R.layout.fragment_shell) {
         setTitle(if (sample) R.string.knowledge_sample else R.string.app_name)
         val views = inflater.inflate(R.layout.fragment_home, container, false)
         pageView = views
+        views.findViewById<Button>(R.id.home_probe).apply {
+            visibility = if (sample) View.GONE else View.VISIBLE
+            setOnClickListener { Nav.go(activity, StudyProbeFragment::class.java, null) }
+        }
         views.findViewById<Button>(R.id.home_new_session).apply {
             visibility = if (sample) View.GONE else View.VISIBLE
             setOnClickListener { Nav.go(activity, NewSessionFragment::class.java, null) }
@@ -260,7 +264,11 @@ class HomeFragment : ToolbarFragment(R.layout.fragment_shell) {
                 graph.showSnapshot(snapshot)
                 if (emptyBefore) graph.fit()
                 pendingSelection?.let(::selectNode)
-                loading.setText(R.string.knowledge_empty)
+                loading.setText(if (sample) R.string.knowledge_empty else R.string.probe_empty)
+                if (!sample && data.nodes.isEmpty() && resources.configuration.screenHeightDp >= 590) {
+                    loading.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.probe_bookmark, 0, 0)
+                    loading.compoundDrawablePadding = resources.getDimensionPixelSize(R.dimen.space_16)
+                }
                 loading.visibility = if (data.nodes.isEmpty()) View.VISIBLE else View.GONE
             } catch (cancelled: CancellationException) {
                 throw cancelled

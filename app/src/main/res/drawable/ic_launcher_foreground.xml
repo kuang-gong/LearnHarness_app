@@ -2,9 +2,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M36,68L54,36L72,68M36,68L72,68"
-        android:strokeWidth="2" android:strokeColor="@color/muted_foreground"
-        android:fillColor="@android:color/transparent" />
-    <path android:pathData="M31,68a5,5 0,1 0,10 0a5,5 0,1 0,-10 0M49,36a5,5 0,1 0,10 0a5,5 0,1 0,-10 0M67,68a5,5 0,1 0,10 0a5,5 0,1 0,-10 0"
-        android:fillColor="@color/foreground" />
+    <path android:fillColor="@color/answer_correct"
+        android:pathData="M27,39 L53,46 L53,75 L27,68 Z M81,39 L55,46 L55,75 L81,68 Z" />
+    <path android:fillColor="@color/foreground"
+        android:pathData="M31,32 Q43,32 53,39 L53,70 Q43,63 31,63 Z M77,32 Q65,32 55,39 L55,70 Q65,63 77,63 Z" />
+    <path android:pathData="M36,45 L48,48 M36,51 L48,54 M36,57 L42,58 M60,60 L72,48 L72,58 Z"
+        android:strokeColor="@color/background" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:strokeWidth="2" />
 </vector>

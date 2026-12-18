@@ -86,7 +86,7 @@ class ReasonedApplication : Application() {
         )
     }
 
-    private fun provider(connection: String): ModelProvider {
+    internal fun provider(connection: String): ModelProvider {
         if (Connections.isPlan(connection)) return OpenAiProvider(
             { chatGpt.accessToken(connection) },
             chatGpt.client
