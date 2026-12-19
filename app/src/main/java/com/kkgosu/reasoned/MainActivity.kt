@@ -16,6 +16,7 @@ import com.kkgosu.reasoned.fragments.HomeFragment
 import com.kkgosu.reasoned.fragments.NewSessionFragment
 import com.kkgosu.reasoned.fragments.RuntimeSessionFragment
 import com.kkgosu.reasoned.fragments.SettingsFragment
+import com.kkgosu.reasoned.fragments.tablet.TabletFragment
 import com.kkgosu.reasoned.ui.adapters.TextListAdapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +66,24 @@ class MainActivity : FragmentStackActivity() {
                 loadDrawerSessions()
             }
         })
-        if (savedInstanceState == null) showFragmentClearingBackStack(HomeFragment())
+        if (savedInstanceState == null) {
+            showFragmentClearingBackStack(if (useTablet()) TabletFragment() else HomeFragment())
+        }
+    }
+
+    // Size the workspace to the current window, but keep the tablet entry point in split screen.
+    private fun useTablet(): Boolean {
+        if (resources.configuration.smallestScreenWidthDp >= 600) return true
+        if (android.os.Build.VERSION.SDK_INT < 30 || !isInMultiWindowMode) return false
+        val display = windowManager.maximumWindowMetrics.bounds
+        return minOf(display.width(), display.height()) >= 600 * resources.displayMetrics.density
+    }
+
+    fun tabletChrome(background: Int?) {
+        if (!::drawer.isInitialized) return
+        drawer.setStatusBarBackgroundColor(background ?: getColor(R.color.background))
+        drawer.setDrawerLockMode(if (background != null) DrawerLayout.LOCK_MODE_LOCKED_CLOSED
+            else DrawerLayout.LOCK_MODE_UNLOCKED)
     }
 
     fun openDrawer() {
@@ -78,7 +96,9 @@ class MainActivity : FragmentStackActivity() {
 
     private fun navigate(fragment: android.app.Fragment) {
         drawer.closeDrawer(GravityCompat.START)
-        if (fragment is HomeFragment) showFragmentClearingBackStack(fragment)
+        if (fragmentManager.fragments.any { it is TabletFragment }) {
+            Nav.go(this, fragment.javaClass, fragment.arguments)
+        } else if (fragment is HomeFragment) showFragmentClearingBackStack(fragment)
         else {
             if (fragmentManager.fragments.none { it is HomeFragment && it.isVisible })
                 showFragmentClearingBackStack(HomeFragment())

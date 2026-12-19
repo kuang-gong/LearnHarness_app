@@ -1,4 +1,10 @@
-# StudySteps M0
+# StudySteps · Android
+
+[平板预览版 0.1.0](https://github.com/kuang-gong/LearnHarness_app/releases/tag/v0.1.0-pad) ·
+[平板操作与验证说明](docs/Tablet-0.1.0.md)
+
+平板新增中文学习首页、双栏教材、拍题提示和对话。手机沿用 M0 入口。可先试读内置的
+两页物理讲义和三级提示，无需账号。在线提问由使用者选择连接，逐次确认发送。
 
 [M0 verification report and phone checklist](docs/M0-verification.md)
 
@@ -8,7 +14,7 @@ and evaluates [LearnHarness](https://github.com/amosblomqvist/learnharness) with
 [personal edition](https://github.com/XYyyyy7219/learnharness/tree/e850978a439ceeaef6f21771480e8011c812a644)
 as the teaching reference.
 
-Modified 2026-12-18 under [AGPL-3.0-only](LICENSE). Original notices and pinned
+Modified 2026-12-20 under [AGPL-3.0-only](LICENSE). Original notices and pinned
 instruction files are preserved. This build has its own application ID, OAuth display
 identity and data. It does not install upstream updates. Original documentation below
 describes the parent project. Its release links, delivery process and testing claims

@@ -68,6 +68,15 @@ class ChatGptRetryJourneyTest {
         onActivity { assertTrue(it.findViewById<View>(id).performClick()) }
     }
 
+    private fun ActivityScenario<MainActivity>.tabletAction(title: String) {
+        await("Waiting for $title") {
+            val matches = ArrayList<View>()
+            window.decorView.findViewsWithText(matches, title, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            matches.firstOrNull { it.contentDescription == title && it.isShown && it.isLaidOut && it.isEnabled &&
+                it.isClickable && it.hasWindowFocus() }?.performClick() == true
+        }
+    }
+
     private fun choose(labelId: Int) = choose(app.getString(labelId))
 
     private fun choose(label: String) = runBlocking {
@@ -162,22 +171,35 @@ class ChatGptRetryJourneyTest {
                     return Attempt(uri)
                 }
 
-                ui.click(R.id.home_probe)
-                instrumentation.uiAutomation.waitForIdle(450, 5000)
-                ui.click(R.id.probe_setup)
-                ui.await("Provider settings opened") { available(R.id.runtime_provider) }
-                instrumentation.uiAutomation.waitForIdle(450, 5000)
-                ui.click(R.id.runtime_provider)
-                choose(R.string.chatgpt_use_plan)
-                choose(android.R.string.ok)
+                val tablet = app.resources.configuration.smallestScreenWidthDp >= 600
+                if (tablet) {
+                    ui.tabletAction("未连接")
+                    ui.tabletAction("连接订阅")
+                    ui.await("Subscription setup must wait for consent") { available(R.id.runtime_chatgpt_sign_in) }
+                    assertTrue(attempts.isEmpty() && before == prefs.all)
+                } else {
+                    ui.click(R.id.home_probe)
+                    instrumentation.uiAutomation.waitForIdle(450, 5000)
+                    ui.click(R.id.probe_setup)
+                    ui.await("Provider settings opened") { available(R.id.runtime_provider) }
+                    instrumentation.uiAutomation.waitForIdle(450, 5000)
+                }
+                fun selectPlan(retry: Boolean = false) {
+                    if (tablet) {
+                        ui.click(if (retry) R.id.runtime_chatgpt_retry else R.id.runtime_chatgpt_sign_in)
+                    } else {
+                        ui.click(R.id.runtime_provider)
+                        choose(R.string.chatgpt_use_plan)
+                        choose(android.R.string.ok)
+                    }
+                }
+                selectPlan()
 
                 val original = nextAttempt()
                 assertTrue(listenerInForeground())
                 ui.recreate()
-                // Reconfirm the same subscription from the provider picker, the original failure path.
-                ui.click(R.id.runtime_provider)
-                choose(R.string.chatgpt_use_plan)
-                choose(android.R.string.ok)
+                // Retry through the visible recovery action after Android restores the screen.
+                selectPlan(retry = true)
                 val first = nextAttempt()
                 assertTrue(original.state != first.state)
                 original.expectClosed()
@@ -225,9 +247,7 @@ class ChatGptRetryJourneyTest {
 
                 // A failed exchange retains the registration, but choosing it must retry login
                 // without overwriting the working connection with a disconnected account.
-                ui.click(R.id.runtime_provider)
-                choose(R.string.chatgpt_use_plan)
-                choose(android.R.string.ok)
+                selectPlan()
                 nextAttempt().register()
                 ui.await("Simulated token exchange failure must allow another attempt") {
                     requested.get() && !auth.state.value.busy && auth.state.value.error.isNotBlank() &&

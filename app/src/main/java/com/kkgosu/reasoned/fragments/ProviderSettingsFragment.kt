@@ -13,6 +13,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.kkgosu.reasoned.R
 import com.kkgosu.reasoned.ReasonedApplication
@@ -43,10 +44,21 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
     private var dialog: Dialog? = null
     private var pendingPlan = false
     private val probeOnly get() = arguments?.getBoolean("probe") == true
+    private val tabletRoute get() = arguments?.getString("tabletRoute")
+        ?.takeIf { probeOnly && (it == "plan" || it == "api") }
+    private var tabletModel: Pair<String, String>? = null
 
-    // Entering M0 setup must not change the saved default or suggest an unsupported provider.
+    private fun selectedModel(target: String) =
+        tabletModel?.takeIf { it.first == target }?.second ?: app.savedModel(target)
+
+    // The settings page can preview a different route without changing the saved default.
     private fun initialConnection(): String {
         val saved = app.savedConnection()
+        when (tabletRoute) {
+            "api" -> return app.customConnection() ?: saved.takeIf(Connections::custom)
+                ?: Connections.key(Connections.CUSTOM)
+            "plan" -> return saved.takeIf(Connections::isPlan) ?: app.chatGpt.state.value.active
+        }
         if (!probeOnly || Connections.isPlan(saved) || Connections.custom(saved)) return saved
         return Connections.key(Connections.CUSTOM)
     }
@@ -60,24 +72,44 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         savedInstanceState: Bundle?
     ): View {
         app = inflater.context.applicationContext as ReasonedApplication
-        setTitle(R.string.settings_providers)
+        setTitle(when (tabletRoute) {
+            "plan" -> R.string.chatgpt_use_plan
+            "api" -> R.string.provider_custom
+            else -> R.string.settings_providers
+        })
         val views = inflater.inflate(R.layout.fragment_runtime_setup, container, false)
         pageView = views
-        pendingPlan = savedInstanceState?.getBoolean("pendingPlan") == true || app.chatGpt.state.value.busy
+        pendingPlan = tabletRoute != "api" &&
+            (savedInstanceState?.getBoolean("pendingPlan") == true || app.chatGpt.state.value.busy)
         if (probeOnly) {
-            views.findViewById<TextView>(R.id.provider_intro).setText(R.string.probe_setup_intro)
+            views.findViewById<TextView>(R.id.provider_intro).setText(when (tabletRoute) {
+                "plan" -> R.string.tablet_plan_intro
+                "api" -> R.string.tablet_api_intro
+                else -> R.string.probe_setup_intro
+            })
             views.findViewById<View>(R.id.research_settings_group).visibility = View.GONE
             val address = views.findViewById<View>(R.id.runtime_custom_fields)
             val column = address.parent as ViewGroup
             val keyFields = views.findViewById<View>(R.id.runtime_api_fields)
             column.removeView(address)
             column.addView(address, column.indexOfChild(keyFields))
+            if (tabletRoute != null) {
+                // A direct settings route has one action below the model, not a provider picker.
+                column.removeView(views.findViewById<View>(R.id.runtime_provider))
+                val space = resources.getDimensionPixelSize(R.dimen.space_16)
+                val useButton = Button(views.context).apply { id = R.id.runtime_provider }
+                column.addView(useButton, column.indexOfChild(views.findViewById<View>(R.id.runtime_setup_status)),
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                        .apply { setMargins(space, space, space, 0) })
+            }
         }
         val key = views.findViewById<EditText>(R.id.runtime_key)
         val customUrl = views.findViewById<EditText>(R.id.runtime_custom_url)
         val keyless = views.findViewById<CheckBox>(R.id.runtime_custom_keyless)
 
-        views.findViewById<Button>(R.id.runtime_provider).setOnClickListener { chooseProvider() }
+        views.findViewById<Button>(R.id.runtime_provider).setOnClickListener {
+            if (tabletRoute == null) chooseProvider() else useTabletConnection(views)
+        }
         views.findViewById<Button>(R.id.runtime_model).setOnClickListener { chooseModel() }
         views.findViewById<Button>(R.id.runtime_chatgpt_retry).setOnClickListener {
             if (app.chatGpt.state.value.waitingForBrowser) app.chatGpt.retrySignIn()
@@ -86,16 +118,12 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             val state = app.chatGpt.state.value
             when {
                 state.busy -> app.chatGpt.cancelSignIn()
-                pendingPlan && state.error.isNotEmpty() -> app.chatGpt.retrySignIn()
-                else -> {
-                    pendingPlan = true
-                    app.chatGpt.signIn(state.active.ifBlank { null })
-                }
+                pendingPlan && state.error.isNotEmpty() -> startSignIn(retry = true)
+                else -> startSignIn(if (tabletRoute == "plan") planAccount(state)?.id else state.active.ifBlank { null })
             }
         }
         views.findViewById<Button>(R.id.runtime_chatgpt_add).setOnClickListener {
-            pendingPlan = true
-            app.chatGpt.signIn()
+            startSignIn()
         }
         views.findViewById<Button>(R.id.runtime_chatgpt_account).setOnClickListener {
             val accounts = app.chatGpt.state.value.accounts
@@ -107,8 +135,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                         if (account.connected) chooseConnection(account.id)
                         else {
                             // Registration can precede a failed token exchange. Keep billing unchanged.
-                            pendingPlan = true
-                            app.chatGpt.signIn(account.id)
+                            startSignIn(account.id)
                         }
                     }).createView(views.context))
                     .setOnDismissListener { dialog = null }.show()
@@ -116,9 +143,9 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         views.findViewById<Button>(R.id.runtime_chatgpt_usage)
             .setOnClickListener { ChatGptAuth.openUsage(activity) }
         views.findViewById<Button>(R.id.chatgpt_sign_out).setOnClickListener {
+            val account = if (tabletRoute == "plan") connection else app.chatGpt.state.value.active
             action {
                 app.runtime.stop().join(); app.extraction.stop()?.join()
-                val account = app.chatGpt.state.value.active
                 val confirmed = app.chatGpt.signOut(account)
                 app.modelCatalog.forget(account)
                 status(if (confirmed) R.string.chatgpt_signed_out else R.string.chatgpt_revocation_unconfirmed)
@@ -126,7 +153,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         }
         views.findViewById<Button>(R.id.chatgpt_reset).setOnClickListener {
             dialog = AlertDialog.Builder(views.context).setTitle(R.string.chatgpt_reset)
-                .setMessage(R.string.chatgpt_reset_warning)
+                .setMessage(if (tabletRoute == "plan") R.string.tablet_plan_reset_warning else R.string.chatgpt_reset_warning)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.chatgpt_reset) { _, _ ->
                     action {
@@ -140,6 +167,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         }
         views.findViewById<Button>(R.id.runtime_save_key).setOnClickListener {
             val value = key.text.toString().trim()
+            if (tabletRoute == "api" && !savedAddressMatches(views)) return@setOnClickListener
             val config = runCatching { app.providerConfig(connection) }
             if (config.isFailure) {
                 views.findViewById<TextView>(R.id.runtime_setup_status).apply {
@@ -167,7 +195,11 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             }
             val minimum = if (provider.id == Connections.CUSTOM) 1 else 16
             if (value.isNotEmpty() && (value.length !in minimum..512 || value.any { it.code !in 33..126 })) {
-                key.error = key.context.getString(if (provider.id == Connections.CUSTOM) R.string.runtime_custom_key_invalid else R.string.runtime_key_invalid)
+                key.error = key.context.getString(when {
+                    tabletRoute == "api" -> R.string.tablet_invalid_key
+                    provider.id == Connections.CUSTOM -> R.string.runtime_custom_key_invalid
+                    else -> R.string.runtime_key_invalid
+                })
                 return@setOnClickListener
             }
             action {
@@ -178,11 +210,13 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                     app.modelCatalog.forget(connection)
                 }
                 key.text.clear()
+                if (tabletRoute == "api") status(0)
                 updateKeyStatus()
                 render(views)
             }
         }
         views.findViewById<Button>(R.id.runtime_forget_key).setOnClickListener {
+            if (tabletRoute == "api" && !savedAddressMatches(views)) return@setOnClickListener
             val provider = runCatching { app.providerConfig(connection) }.getOrNull()
                 ?: return@setOnClickListener
             action {
@@ -192,6 +226,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                     app.modelCatalog.forget(connection)
                 }
                 key.text.clear()
+                if (tabletRoute == "api") status(0)
                 updateKeyStatus()
                 render(views)
             }
@@ -206,13 +241,23 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                 customUrl.error = customUrl.context.getString(R.string.provider_custom_invalid); return@setOnClickListener
             }
             val previous = runCatching { app.providerConfig(connection)?.baseUrl }.getOrNull()
+            val withoutKey = keyless.isChecked
+            val tabletApi = tabletRoute == "api"
             action {
-                val next = withContext(Dispatchers.IO) { app.saveCustomEndpoint(url, keyless.isChecked) }
-                if (previous != null && Connections.endpointId(previous) != Connections.endpointId(url)) {
+                val next = withContext(Dispatchers.IO) {
+                    // A legacy unpinned custom default otherwise follows the most recently edited URL.
+                    if (tabletApi && preferences.getString("connection", null) == Connections.key(Connections.CUSTOM)) {
+                        app.customConnection()?.let { app.saveConnection(it) }
+                    }
+                    app.saveCustomEndpoint(url, withoutKey)
+                }
+                if ((tabletApi && withoutKey) ||
+                    (previous != null && Connections.endpointId(previous) != Connections.endpointId(url))) {
                     // The field belongs to the previous endpoint; never save it for the new one.
                     key.text.clear()
                 }
                 customUrl.clearFocus()
+                if (tabletApi) customUrl.error = null
                 // A key typed here belongs to this newly saved endpoint, so keep it.
                 chooseConnection(next, clearKey = false)
                 status(R.string.provider_custom_saved)
@@ -242,8 +287,86 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             }
         }
         connection = initialConnection()
+        if (tabletRoute != null && savedInstanceState != null) {
+            if (tabletRoute == "plan") savedInstanceState.getString("tabletAccount")?.let { connection = it }
+            savedInstanceState.getString("tabletModel")?.let { model ->
+                if (savedInstanceState.getString("tabletTarget") == connection) tabletModel = connection to model
+            }
+        }
         render(views)
         return views
+    }
+
+    private fun planAccount(state: ChatGptStatus) =
+        state.accounts.find { tabletRoute == "plan" && it.id == connection }
+            ?: state.accounts.find { it.id == state.active } ?: state.accounts.firstOrNull()
+
+    private fun startSignIn(account: String? = null, retry: Boolean = false) {
+        if (tabletRoute == "plan") {
+            status(0)
+            // Older installations resolve the default via the active account, which OAuth updates.
+            if (!preferences.contains("connection") && preferences.getBoolean("chatgpt", false)) {
+                try {
+                    app.saveConnection(app.savedConnection())
+                } catch (_: Exception) {
+                    status(R.string.runtime_storage_error)
+                    return
+                }
+            }
+        }
+        pendingPlan = true
+        if (retry) app.chatGpt.retrySignIn() else app.chatGpt.signIn(account)
+    }
+
+    private fun savedAddressMatches(views: View): Boolean {
+        val url = views.findViewById<EditText>(R.id.runtime_custom_url)
+        val value = url.text.toString().trim().trimEnd('/')
+        val config = runCatching { app.providerConfig(connection) }.getOrNull()
+        if (config == null || !ProbeTarget.validEndpoint(value) || config.baseUrl != value ||
+            config.keyless != views.findViewById<CheckBox>(R.id.runtime_custom_keyless).isChecked ||
+            Connections.customId(connection) != Connections.endpointId(value)) {
+            url.error = getString(R.string.probe_save_address)
+            url.requestFocus()
+            return false
+        }
+        return true
+    }
+
+    private fun useTabletConnection(views: View) = action {
+        val target = connection
+        val model = selectedModel(target)
+        if (!WireProvider.MODEL_ID.matches(model) || model.startsWith("sk-")) {
+            status(R.string.tablet_invalid_model)
+            return@action
+        }
+        if (tabletRoute == "api") {
+            if (!savedAddressMatches(views)) return@action
+            val provider = app.providerConfig(target) ?: return@action
+            val key = views.findViewById<EditText>(R.id.runtime_key)
+            if (!provider.keyless) {
+                val saved = withContext(Dispatchers.IO) { app.credentialStore(provider.credentialId).hasSavedKey() }
+                if (connection != target || !savedAddressMatches(views)) return@action
+                if (!saved || key.text.isNotEmpty()) {
+                    key.error = getString(R.string.tablet_save_key_first)
+                    key.requestFocus()
+                    return@action
+                }
+            }
+        } else {
+            val state = app.chatGpt.state.value
+            val account = planAccount(state)
+            if (state.busy || account == null || account.id != target || !account.connected ||
+                !account.plan || (account.expired && !account.canRefresh)) {
+                status(R.string.tablet_plan_authorize)
+                return@action
+            }
+            app.chatGpt.select(target)
+        }
+        if (connection != target || selectedModel(target) != model) return@action
+        app.saveConnection(target, model)
+        tabletModel = null
+        render(views)
+        status(R.string.tablet_connection_saved)
     }
 
     /** ChatGPT plan needs a real account id, so an empty account list starts sign-in first. */
@@ -259,6 +382,11 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         if (clearKey) pageView?.findViewById<EditText>(R.id.runtime_key)?.text?.clear()
         pageView?.findViewById<EditText>(R.id.runtime_custom_url)?.apply {
             text.clear(); clearFocus()
+        }
+        if (tabletRoute != null) {
+            // Account and endpoint choices are previews until the learner applies a model.
+            pageView?.let(::render)
+            return
         }
         if (Connections.isPlan(next)) {
             scope?.launch {
@@ -337,8 +465,9 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         val views = pageView ?: return
         val target = connection
         if (dialog?.isShowing == true) return
+        if (tabletRoute == "api" && !savedAddressMatches(views)) return
         dialog = views.context.showModelPicker(
-            scope ?: return, target, app.savedModel(target),
+            scope ?: return, target, selectedModel(target),
             onConfirm = { if (connection == target) saveModel(target, it) },
             onDismiss = { if (dialog === it) dialog = null },
             onManual = { sheet -> manualModel(target, sheet) }
@@ -351,7 +480,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             inputType = InputType.TYPE_CLASS_TEXT
             setSingleLine(true)
             hint = context.getString(R.string.runtime_model_hint)
-            setText(app.savedModel(target))
+            setText(selectedModel(target))
         }
         return AlertDialog.Builder(input.context).setTitle(R.string.provider_model_manual)
             .setView(body)
@@ -363,7 +492,9 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                 getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val value = input.text.toString().trim()
                     if (!WireProvider.MODEL_ID.matches(value) || value.startsWith("sk-")) {
-                        input.error = input.context.getString(R.string.runtime_model_invalid)
+                        input.error = input.context.getString(
+                            if (tabletRoute != null) R.string.tablet_invalid_model else R.string.runtime_model_invalid
+                        )
                     } else if (connection == target) {
                         dismiss()
                         sheet.dismiss()
@@ -374,6 +505,16 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
     }
 
     private fun saveModel(target: String, model: String) {
+        if (tabletRoute != null) {
+            if (!WireProvider.MODEL_ID.matches(model) || model.startsWith("sk-")) {
+                status(R.string.tablet_invalid_model)
+                return
+            }
+            tabletModel = target to model
+            status(0)
+            pageView?.let(::render)
+            return
+        }
         scope?.launch {
             try {
                 withContext(Dispatchers.IO) { app.saveConnection(target, model) }
@@ -420,14 +561,23 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
     private fun status(resource: Int) {
         pageView?.findViewById<TextView>(R.id.runtime_setup_status)?.apply {
             visibility = if (resource == 0) View.GONE else View.VISIBLE
-            text = if (resource == 0) "" else context.getText(resource)
+            text = when {
+                resource == 0 -> ""
+                tabletRoute != null && resource == R.string.runtime_storage_error -> getString(R.string.tablet_storage_error)
+                tabletRoute == "plan" && resource == R.string.chatgpt_revocation_unconfirmed ->
+                    getString(R.string.tablet_revocation_unconfirmed)
+                else -> context.getText(resource)
+            }
         }
     }
 
     private fun render(views: View) {
         val state = app.chatGpt.state.value
+        val tabletPlan = tabletRoute == "plan"
+        val account = if (tabletPlan) planAccount(state) else null
+        if (account != null) connection = account.id
         // A first login has no billable account yet. Show the plan UI without saving it.
-        val usePlan = pendingPlan || Connections.isPlan(connection)
+        val usePlan = tabletPlan || pendingPlan || Connections.isPlan(connection)
         val provider = runCatching { app.providerConfig(connection) }.getOrNull()
         views.findViewById<Button>(R.id.runtime_provider).text =
             views.context.getString(R.string.provider_selected, app.providerLabel(connection))
@@ -456,7 +606,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         val url = views.findViewById<EditText>(R.id.runtime_custom_url)
         if (!url.hasFocus()) url.setText(provider?.baseUrl.orEmpty())
         views.findViewById<CheckBox>(R.id.runtime_custom_keyless).isChecked = provider?.keyless == true
-        val model = app.savedModel(connection)
+        val model = selectedModel(connection)
         views.findViewById<Button>(R.id.runtime_model).text = when {
             model.isEmpty() -> views.context.getString(R.string.provider_model_none)
             else -> app.modelCatalog.model(connection, model)?.name ?: model
@@ -464,10 +614,13 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         if (probeOnly) {
             val pending = !usePlan && !Connections.custom(connection)
             if (pending) views.findViewById<Button>(R.id.runtime_provider).setText(R.string.probe_choose_connection)
-            if (pending || provider?.keyless == true) views.findViewById<View>(R.id.runtime_api_fields).visibility = View.GONE
+            if ((pending && tabletRoute != "api") || provider?.keyless == true)
+                views.findViewById<View>(R.id.runtime_api_fields).visibility = View.GONE
             views.findViewById<Button>(R.id.runtime_model).isEnabled = !pending
         }
-        val modelVisibility = if (pendingPlan) View.GONE else View.VISIBLE
+        val needsPlan = tabletPlan && (account == null || !account.connected || !account.plan ||
+            (account.expired && !account.canRefresh) || state.busy)
+        val modelVisibility = if (pendingPlan || needsPlan) View.GONE else View.VISIBLE
         views.findViewById<View>(R.id.runtime_model_label).visibility = modelVisibility
         views.findViewById<View>(R.id.runtime_model).visibility = modelVisibility
         views.findViewById<View>(R.id.runtime_model_note).visibility = modelVisibility
@@ -477,14 +630,28 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             )
             views.findViewById<View>(R.id.runtime_chatgpt_actions).visibility = View.GONE
         }
+        if (tabletRoute != null) {
+            val applied = model.isNotBlank() && app.savedConnection() == connection && app.savedModel(connection) == model
+            views.findViewById<Button>(R.id.runtime_provider).apply {
+                visibility = modelVisibility
+                isEnabled = model.isNotBlank() && !applied
+                setText(when {
+                    applied -> R.string.tablet_connection_active
+                    tabletPlan -> R.string.tablet_use_plan
+                    else -> R.string.tablet_use_api
+                })
+            }
+            views.findViewById<Button>(R.id.runtime_forget_key).isEnabled = Connections.custom(connection)
+        }
         if (usePlan) renderPlan(views, state)
     }
 
     private fun renderPlan(views: View, state: ChatGptStatus) {
-        val active = state.accounts.find { it.id == state.active } ?: state.accounts.firstOrNull()
+        val active = planAccount(state)
+        val showError = state.error.isNotEmpty() && (tabletRoute == null || pendingPlan || active?.connected != true)
         // Only an unset or removed account follows the account file. A chosen plan account stays
         // chosen until select() publishes it, so the screen never reverts to the old active one.
-        if (!pendingPlan && active?.connected == true && state.accounts.none { it.id == connection }) {
+        if (tabletRoute == null && !pendingPlan && active?.connected == true && state.accounts.none { it.id == connection }) {
             connection = active.id
             app.saveConnection(active.id)
         }
@@ -493,7 +660,9 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             text = when {
                 state.waitingForBrowser -> context.getString(R.string.chatgpt_browser_pending)
                 state.busy -> context.getString(R.string.chatgpt_processing)
-                state.error.isNotEmpty() -> context.runtimeError(state.error)
+                showError -> context.runtimeError(state.error)
+                expired && tabletRoute == "plan" && (active?.canRefresh != true || !active.plan) ->
+                    context.getString(R.string.tablet_plan_authorize)
                 expired -> context.getString(
                     if (active?.canRefresh == true && active.plan) R.string.chatgpt_expired
                     else R.string.chatgpt_error_expired
@@ -502,7 +671,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                 active?.connected == true -> context.getString(R.string.chatgpt_permission_missing, active.label)
                 else -> context.getString(R.string.chatgpt_disconnected)
             }
-            val warning = !state.busy && (expired || state.error.isNotEmpty())
+            val warning = !state.busy && (expired || showError)
             setTextColor(context.getColor(if (warning) R.color.answer_incorrect else R.color.muted_foreground))
         }
         val account = views.findViewById<Button>(R.id.runtime_chatgpt_account)
@@ -515,7 +684,8 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
             if (state.waitingForBrowser) View.VISIBLE else View.GONE
         views.findViewById<Button>(R.id.runtime_chatgpt_sign_in).setText(when {
             state.busy -> R.string.chatgpt_cancel
-            state.error.isNotEmpty() -> R.string.chatgpt_retry
+            showError -> R.string.chatgpt_retry
+            tabletRoute == "plan" && active?.connected == true -> R.string.tablet_plan_reconnect
             else -> R.string.chatgpt_continue
         })
         views.findViewById<Button>(R.id.chatgpt_sign_out).isEnabled =
@@ -527,7 +697,11 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val views = pageView ?: return
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        connection = initialConnection()
+        if (tabletRoute == null) connection = initialConnection()
+        if (tabletRoute == "api") {
+            updateKeyStatus()
+            return
+        }
         scope?.launch {
             app.chatGpt.state.collect { state ->
                 if (pendingPlan && !state.busy && state.error.isEmpty()) {
@@ -537,14 +711,17 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                     }
                 }
                 render(views)
-                if (!state.busy && dialog == null && Connections.isPlan(connection) && state.active.isNotEmpty()) {
+                val welcomeAccount = if (tabletRoute == "plan") planAccount(state)?.id.orEmpty() else state.active
+                if (!state.busy && dialog == null && Connections.isPlan(connection) && welcomeAccount.isNotEmpty()) {
                     try {
-                        if (app.chatGpt.needsWelcome(state.active)) dialog =
+                        val tablet = tabletRoute == "plan"
+                        if (app.chatGpt.needsWelcome(welcomeAccount) &&
+                            (!tablet || (connection == welcomeAccount && dialog == null))) dialog =
                             AlertDialog.Builder(views.context)
-                                .setTitle(R.string.chatgpt_welcome_title)
-                                .setMessage(R.string.chatgpt_welcome)
-                                .setPositiveButton(R.string.chatgpt_got_it) { _, _ ->
-                                    action { app.chatGpt.acknowledgeWelcome(state.active) }
+                                .setTitle(if (tablet) R.string.chatgpt_use_plan else R.string.chatgpt_welcome_title)
+                                .setMessage(if (tablet) R.string.tablet_plan_welcome else R.string.chatgpt_welcome)
+                                .setPositiveButton(if (tablet) android.R.string.ok else R.string.chatgpt_got_it) { _, _ ->
+                                    action { app.chatGpt.acknowledgeWelcome(welcomeAccount) }
                                 }
                                 .setOnDismissListener { dialog = null }.show()
                     } catch (cancelled: CancellationException) {
@@ -558,6 +735,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         action {
             app.chatGpt.reload()
             render(views)
+            if (tabletRoute == "plan") return@action
             updateKeyStatus()
             views.findViewById<TextView>(R.id.research_key_status)
                 .setText(if (withContext(Dispatchers.IO) { app.searchCredentials.hasSavedKey() }) R.string.research_key_saved else R.string.research_key_absent)
@@ -567,6 +745,11 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("pendingPlan", pendingPlan)
+        if (tabletRoute == "plan") outState.putString("tabletAccount", connection)
+        tabletModel?.let { (target, model) ->
+            outState.putString("tabletTarget", target)
+            outState.putString("tabletModel", model)
+        }
     }
 
     override fun onHidden() {

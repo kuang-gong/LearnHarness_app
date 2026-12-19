@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tablet_plan_intro">在浏览器中授权或选择已有账号，再选择模型。点“使用此订阅”后，学习问答将使用该账号的订阅额度或点数。</string>
+    <string name="tablet_api_intro">先保存兼容接口的地址和密钥，再选择模型。点“使用此接口”后，学习问答将发送到该服务，费用由服务方收取。</string>
+    <string name="tablet_use_plan">使用此订阅</string>
+    <string name="tablet_use_api">使用此接口</string>
+    <string name="tablet_connection_active">已设为默认连接和模型</string>
+    <string name="tablet_connection_saved">已设为默认连接和模型，可以返回学习了。</string>
+    <string name="tablet_plan_reconnect">重新授权 ChatGPT</string>
+    <string name="tablet_plan_authorize">请重新登录，并授予使用订阅的权限。</string>
+    <string name="tablet_plan_welcome">使用订阅提问会消耗 ChatGPT 额度或点数。点“查看用量”可查看访问权限和额度限制。只有你主动选择接口，才会切换到接口计费。</string>
+    <string name="tablet_plan_reset_warning">确定清除本机所有 ChatGPT 登录记录吗？课程会保留，但这些连接将无法再生成回复。此操作不会撤销远程授权，请在 ChatGPT 设置中断开应用连接。再次登录会创建新的注册记录。</string>
+    <string name="tablet_revocation_unconfirmed">已清除本机登录记录，无法确认远程授权是否撤销。请点“查看用量”，在 ChatGPT 设置中断开应用连接。</string>
+    <string name="tablet_invalid_key">密钥应为 1 至 512 个可打印的半角字符，不含空格。</string>
+    <string name="tablet_save_key_first">请先输入并保存此地址的密钥。</string>
+    <string name="tablet_invalid_model">请输入有效的模型 ID。</string>
+    <string name="tablet_storage_error">操作未完成，请检查设备存储空间后重试。</string>
+</resources>

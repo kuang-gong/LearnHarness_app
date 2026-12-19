@@ -22,7 +22,7 @@ import java.security.SecureRandom
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Temporary local preview. Only the re-encoded, marked page/image may enter a request. */
+/** Re-encode a single page/image for requests. Only the M0 verification flow adds a challenge code. */
 internal class ProbeMedia(context: Context) {
     private val app = context.applicationContext
     private val cache = File(app.cacheDir, "m0-docs").apply { mkdirs() }
@@ -47,11 +47,25 @@ internal class ProbeMedia(context: Context) {
 
     fun preview(task: Task, uri: Uri?, page: Int): Preview {
         require(uri == null || uri.scheme == "content")
+        return render(task, uri, page, null)
+    }
+
+    /** A tablet import is staged privately. The caller replaces its prior copy only after decoding. */
+    fun importTo(uri: Uri, file: File) {
+        require(uri.scheme == "content")
+        copyBounded(uri, file)
+    }
+
+    fun tabletPage(task: Task, file: File, page: Int): Preview = render(task, null, page, file)
+
+    private fun render(task: Task, uri: Uri?, page: Int, local: File?): Preview {
         var pages = 1
         val source = if (task == Task.PAGE) {
-            val temp = File.createTempFile("page-", ".pdf", cache)
+            val temp = local ?: File.createTempFile("page-", ".pdf", cache)
             try {
-                if (uri == null) samplePdf(temp) else copyBounded(uri, temp)
+                if (local == null) {
+                    if (uri == null) samplePdf(temp) else copyBounded(uri, temp)
+                }
                 ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
                     PdfRenderer(descriptor).use { pdf ->
                         pages = pdf.pageCount
@@ -68,15 +82,16 @@ internal class ProbeMedia(context: Context) {
                         }
                     }
                 }
-            } finally { temp.delete() }
-        } else if (uri == null) {
+            } finally { if (local == null) temp.delete() }
+        } else if (local != null) decodePhotoFile(local)
+        else if (uri == null) {
             Bitmap.createBitmap(1200, 652, Bitmap.Config.ARGB_8888).also {
                 Canvas(it).apply { scale(2f, 2f); drawLesson(this, 0) }
             }
         } else decodePhoto(uri)
         val code = random.nextInt(10000).toString().padStart(4, '0')
-        val width = source.width.coerceAtLeast(600)
-        val stamp = max(56, width / 15)
+        val width = if (local != null) source.width else source.width.coerceAtLeast(600)
+        val stamp = if (local != null) 0 else max(56, width / 15)
         val marked = Bitmap.createBitmap(width, source.height + stamp, Bitmap.Config.ARGB_8888)
         try {
             Canvas(marked).apply {
@@ -87,7 +102,7 @@ internal class ProbeMedia(context: Context) {
                     textSize = stamp * .68f
                     isFakeBoldText = true
                 }
-                drawText("M0   $code", 16f, stamp * .78f, paint)
+                if (stamp > 0) drawText("M0   $code", 16f, stamp * .78f, paint)
             }
             val bytes = ByteArrayOutputStream()
             for (quality in listOf(90, 75, 58, 40)) {
@@ -99,7 +114,7 @@ internal class ProbeMedia(context: Context) {
             val compressed = bytes.toByteArray()
             val url = "data:image/jpeg;base64," + Base64.encodeToString(compressed, Base64.NO_WRAP)
             return Preview(StudyProbe.Input(task, page, code, url),
-                requireNotNull(BitmapFactory.decodeByteArray(compressed, 0, compressed.size)), pages, uri == null)
+                requireNotNull(BitmapFactory.decodeByteArray(compressed, 0, compressed.size)), pages, uri == null && local == null)
         } finally {
             marked.recycle()
             source.recycle()
@@ -127,33 +142,37 @@ internal class ProbeMedia(context: Context) {
         val temp = File.createTempFile("photo-", ".img", cache)
         try {
             copyBounded(uri, temp)
-            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(temp.path, opts)
-            require(opts.outWidth in 32..32768 && opts.outHeight in 32..32768)
-            var sample = 1
-            while (max(opts.outWidth, opts.outHeight) / sample > 2000) sample *= 2
-            opts.inSampleSize = sample
-            opts.inJustDecodeBounds = false
-            val raw = requireNotNull(BitmapFactory.decodeFile(temp.path, opts))
-            val orientation = runCatching {
-                ExifInterface(temp.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-            val matrix = Matrix()
-            when (orientation) {
-                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
-                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
-                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
-                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
-                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
-                ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.setRotate(90f); matrix.postScale(-1f, 1f) }
-                ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.setRotate(270f); matrix.postScale(-1f, 1f) }
-            }
-            val scale = minOf(1f, 1440f / max(raw.width, raw.height))
-            matrix.postScale(scale, scale)
-            return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
-                if (it !== raw) raw.recycle()
-            }
+            return decodePhotoFile(temp)
         } finally { temp.delete() }
+    }
+
+    private fun decodePhotoFile(temp: File): Bitmap {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(temp.path, opts)
+        require(opts.outWidth in 32..32768 && opts.outHeight in 32..32768)
+        var sample = 1
+        while (max(opts.outWidth, opts.outHeight) / sample > 2000) sample *= 2
+        opts.inSampleSize = sample
+        opts.inJustDecodeBounds = false
+        val raw = requireNotNull(BitmapFactory.decodeFile(temp.path, opts))
+        val orientation = runCatching {
+            ExifInterface(temp.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.setRotate(90f); matrix.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.setRotate(270f); matrix.postScale(-1f, 1f) }
+        }
+        val scale = minOf(1f, 1440f / max(raw.width, raw.height))
+        matrix.postScale(scale, scale)
+        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
+            if (it !== raw) raw.recycle()
+        }
     }
 
     /** Generate a real two-page PDF, exercising the same renderer as a picked file. */

@@ -15,11 +15,20 @@ internal class ProbeTarget private constructor(
     val plan get() = Connections.isPlan(connection)
 
     suspend fun send(app: ReasonedApplication, input: StudyProbe.Input, check: StudyProbe.Check): String {
+        verifySelection(app)
+        return StudyProbe.run(input, model, plan, app.provider(connection), check)
+    }
+
+    suspend fun ask(app: ReasonedApplication, question: TabletQuestion): String = withContext(Dispatchers.IO) {
+        verifySelection(app)
+        question.run(model, app.provider(connection))
+    }
+
+    private suspend fun verifySelection(app: ReasonedApplication) {
         val now = selected(app)
         if (now == null || now.connection != connection || now.model != model ||
             now.destination != destination || now.keyless != keyless)
             throw ProviderFailure("probe_changed")
-        return StudyProbe.run(input, model, plan, app.provider(connection), check)
     }
 
     companion object {

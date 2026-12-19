@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="150dp" android:height="110dp"
+    android:viewportWidth="150" android:viewportHeight="110">
+    <path
+        android:fillColor="#20163D30"
+        android:pathData="M21 94a54 6 0 0 1 108 0a54 6 0 0 1 -108 0Z" />
+    <group android:pivotX="75" android:pivotY="63" android:rotation="-8">
+        <path
+            android:fillColor="#379375"
+            android:strokeColor="#164A40" android:strokeWidth="2.3"
+            android:strokeLineJoin="round"
+            android:pathData="M15 36L24 85Q49 83 72 96L84 97Q105 85 134 87L137 37Q103 32 76 45Q54 30 15 36Z" />
+        <path
+            android:fillColor="#89CEB1"
+            android:strokeColor="#164A40" android:strokeWidth="2.3"
+            android:strokeLineJoin="round"
+            android:pathData="M20 34L26 81Q53 81 77 93Q101 82 130 83L132 34Z" />
+        <path
+            android:fillColor="#FFFEF2"
+            android:strokeColor="#164A40" android:strokeWidth="2.3"
+            android:strokeLineJoin="round"
+            android:pathData="M23 27Q51 24 76 39L77 89Q50 74 29 77ZM76 39Q96 25 129 27L126 77Q100 76 77 89Z" />
+        <path
+            android:strokeColor="#164A40" android:strokeWidth="2.3"
+            android:strokeAlpha="0.74" android:strokeLineCap="round"
+            android:pathData="M36 39Q50 39 64 46M38 49Q51 49 65 56M39 59Q51 58 59 64M89 65Q101 59 116 60" />
+        <path
+            android:fillColor="#FFBD53"
+            android:strokeColor="#164A40" android:strokeWidth="2.3"
+            android:strokeLineJoin="round"
+            android:pathData="M101 30L102 51L108 46L113 50L114 28Z" />
+        <path
+            android:strokeColor="#268A68" android:strokeWidth="3" android:strokeLineCap="round"
+            android:pathData="M76 27L76 12M63 28L56 18M87 26L94 16" />
+    </group>
+    <path
+        android:fillColor="#E6A23E"
+        android:pathData="M26 7Q27 16 35 17Q27 18 26 26Q25 18 17 17Q25 16 26 7Z" />
+</vector>
