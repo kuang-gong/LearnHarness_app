@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attachment_add">添加文件</string>
+    <string name="attachment_close">关闭附件面板</string>
+    <string name="attachment_files">文件</string>
+    <string name="attachment_folder">文件夹</string>
+    <string name="attachment_remove">移除 %1$s</string>
+    <string name="attachment_loading">正在读取文件…</string>
+    <string name="attachment_notice">继续后，已读取的内容会发送给所选模型。</string>
+    <string name="attachment_limit">最多添加 32 个文件，总计不超过 64 MiB。单个文件上限为 25 MiB，文本文件上限为 2 MiB。</string>
+    <string name="attachment_read_error">无法读取文件。</string>
+    <string name="attachment_empty">未找到格式受支持且有内容的文件。</string>
+    <string name="attachment_type">请选择 PDF 或 UTF-8 编码的文本文件。</string>
+    <string name="attachment_locked">无法打开此 PDF，请检查文件是否加密或损坏。</string>
+    <string name="attachment_previous">上一页</string>
+    <string name="attachment_next">下一页</string>
+    <string name="attachment_page">第 %1$d 页，共 %2$d 页</string>
+    <string name="attachment_part">第 %1$d 部分，共 %2$d 部分</string>
+</resources>

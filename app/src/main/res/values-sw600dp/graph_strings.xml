@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="graph_search">搜索知识点…</string>
+    <string name="graph_browse">浏览</string>
+    <string name="graph_sessions">来源课程</string>
+    <string name="graph_no_sessions">暂无来源课程。</string>
+    <string name="graph_loading">正在加载知识图谱…</string>
+    <string name="graph_zoom_out">缩小</string>
+    <string name="graph_zoom_in">放大</string>
+    <string name="graph_fit">适应窗口</string>
+    <string name="home_recent">继续学习「%1$s」</string>
+    <string name="graph_inspect">打开「%1$s」</string>
+    <string name="graph_no_matches">未找到相关知识点。</string>
+    <string name="graph_search_clear">清空搜索</string>
+    <string name="graph_sample_lesson">示例课程</string>
+    <string name="graph_proposition">知识点详情</string>
+    <string name="graph_missing">此知识点已不可用。</string>
+</resources>

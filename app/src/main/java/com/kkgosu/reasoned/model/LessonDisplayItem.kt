@@ -6,7 +6,9 @@ sealed class LessonDisplayItem(open val id: Long) {
     data class TextDisplayItem(
         override val id: Long,
         val text: String,
-        val role: Role = Role.PROSE
+        val role: Role = Role.PROSE,
+        // Only generated events have this presentation. Learner input never triggers substitutions.
+        val tabletText: String? = null
     ) : LessonDisplayItem(id)
 
     internal data class AssessmentDisplayItem(

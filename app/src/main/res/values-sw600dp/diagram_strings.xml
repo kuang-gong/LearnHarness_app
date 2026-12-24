@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagram_mermaid">Mermaid 图表</string>
+    <string name="diagram_svg">SVG 插图</string>
+    <string name="diagram_loading">正在绘制…</string>
+    <string name="diagram_failed">无法安全显示此图。</string>
+    <string name="diagram_reviewed">模型已检查此图</string>
+</resources>

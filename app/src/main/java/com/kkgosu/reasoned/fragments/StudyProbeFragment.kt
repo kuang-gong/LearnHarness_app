@@ -97,7 +97,7 @@ class StudyProbeFragment : ToolbarFragment(R.layout.fragment_shell) {
             dialog = AlertDialog.Builder(activity).setView(ImageView(activity).apply {
                 adjustViewBounds = true
                 setImageBitmap(bitmap)
-            }).setPositiveButton(android.R.string.ok, null).show()
+            }).setPositiveButton(R.string.dialog_ok, null).show()
         }
         display(null, if (book) saved?.getInt("page", 1)?.coerceIn(1, 2) ?: 1 else 1)
         return views

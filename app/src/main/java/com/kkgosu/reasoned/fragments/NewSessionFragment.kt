@@ -132,10 +132,10 @@ class NewSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
                             else if (selected.size >= 8) status.setText(R.string.practice_limit)
                             else selected += id
                         }
-                    ).createView(views.context)).setPositiveButton(android.R.string.ok) { _, _ ->
+                    ).createView(views.context)).setPositiveButton(R.string.dialog_ok) { _, _ ->
                         targets.clear(); targets.addAll(selected); modeChanged()
                     }
-                    .setNegativeButton(android.R.string.cancel, null)
+                    .setNegativeButton(R.string.dialog_cancel, null)
                     .setOnDismissListener { dialog = null }.show()
             }
         }

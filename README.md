@@ -1,9 +1,9 @@
 # StudySteps · Android
 
-[平板预览版 0.1.0](https://github.com/kuang-gong/LearnHarness_app/releases/tag/v0.1.0-pad) ·
-[平板操作与验证说明](docs/Tablet-0.1.0.md)
+[平板中文测试版 0.1.1](https://github.com/kuang-gong/LearnHarness_app/releases/tag/v0.1.1-pad) ·
+[平板操作与验证说明](docs/Tablet-0.1.1.md)
 
-平板新增中文学习首页、双栏教材、拍题提示和对话。手机沿用 M0 入口。可先试读内置的
+平板已补齐模型设置、原有课程、知识图谱及常见失败提示的中文。手机沿用 M0 入口。可先试读内置的
 两页物理讲义和三级提示，无需账号。在线提问由使用者选择连接，逐次确认发送。
 
 [M0 verification report and phone checklist](docs/M0-verification.md)

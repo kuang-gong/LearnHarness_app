@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_title">附近的设备</string>
+    <string name="lan_scan">扫描二维码</string>
+    <string name="lan_enter">输入连接信息</string>
+    <string name="lan_connect">连接</string>
+    <string name="lan_send">发送课程</string>
+    <string name="lan_receive">接收课程</string>
+    <string name="lan_forget">断开连接</string>
+    <string name="lan_disconnected">未连接设备</string>
+    <string name="lan_online">%1$s，在线</string>
+    <string name="lan_offline">%1$s，离线</string>
+    <string name="lan_working">正在传输课程…</string>
+    <string name="lan_failed">连接失败，请检查无线网络。可安全重试尚未完成的传输。</string>
+    <string name="lan_sent">已发送 %1$d 门新增或更新的课程。</string>
+    <string name="lan_pending">传输尚未完成。</string>
+    <string name="lan_retry">重试传输</string>
+    <string name="lan_discard">放弃传输</string>
+    <string name="lan_discard_notice">对方设备可能已收到课程。放弃传输只会清除本机待处理的传输记录，已导入的课程会保留。</string>
+    <string name="lan_keep_computer">保留对方版本</string>
+    <string name="lan_use_phone">使用本机版本</string>
+    <string name="lan_keep_phone">保留本机版本</string>
+    <string name="lan_use_computer">使用对方版本</string>
+    <string name="lan_empty">对方设备暂无可传输的课程。</string>
+</resources>

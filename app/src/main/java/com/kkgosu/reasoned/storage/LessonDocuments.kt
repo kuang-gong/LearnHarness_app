@@ -1,5 +1,6 @@
 package com.kkgosu.reasoned.storage
 
+import com.kkgosu.reasoned.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -57,7 +58,7 @@ internal class LessonDocuments(private val context: Context) {
                 suspend fun copy(uri: Uri, name: String) {
                     currentCoroutineContext().ensureActive()
                     if (existing.size + added.size >= LessonFile.MAX_FILES) throw ProviderFailure("attachment_limit")
-                    val safeName = name.filterNot { it.isISOControl() }.take(512).ifBlank { "Document" }
+                    val safeName = name.filterNot { it.isISOControl() }.take(512).ifBlank { context.getString(R.string.unnamed_document) }
                     val pdf = safeName.endsWith(".pdf", true) || context.contentResolver.getType(uri) == "application/pdf"
                     val id = UUID.randomUUID().toString()
                     val dir = directoryForRead(owner).also { check(it.isDirectory || it.mkdirs()) }
@@ -118,7 +119,7 @@ internal class LessonDocuments(private val context: Context) {
                 } else for (uri in uris) {
                     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
-                    } ?: "Document"
+                    } ?: context.getString(R.string.unnamed_document)
                     copy(uri, name)
                 }
                 if (added.isEmpty()) throw ProviderFailure("attachment_empty")

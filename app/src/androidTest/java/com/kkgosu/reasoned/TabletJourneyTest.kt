@@ -134,7 +134,7 @@ class TabletJourneyTest {
             rotate(landscape, Configuration.ORIENTATION_LANDSCAPE)
             assertTrue(app.getSharedPreferences("tablet.study", Context.MODE_PRIVATE).edit().clear().commit())
             ActivityScenario.launch(MainActivity::class.java).use { ui ->
-                ui.expect("未连接")
+                ui.expect("未配置")
                 ui.write(homeDraft)
                 ui.click("发送")
                 dialogAction("连接模型后发送", "继续编辑")
@@ -151,7 +151,7 @@ class TabletJourneyTest {
 
                 rotate(landscape, Configuration.ORIENTATION_LANDSCAPE)
                 ui.click("拍题提示", viaMenu = true)
-                ui.expect("练习题 · 样例")
+                ui.expect("练习题 · 示例")
                 ui.click("查看一级提示")
                 ui.click("查看二级提示")
                 ui.expect("二级提示 · 作投影")
@@ -166,6 +166,49 @@ class TabletJourneyTest {
     }
 
     @Test
+    fun openCourseFromPersonalGraphAndReturnToTabletWithoutStartingARequest() {
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        ActivityScenario.launch(MainActivity::class.java).use { ui ->
+            ui.click("知识图谱", viaMenu = true)
+            ui.click("我的知识图谱")
+            ui.expect("新建课程")
+            ui.onScreen("Open existing course flow") {
+                firstOrNull { it.id == R.id.home_new_session && it.isLaidOut }?.performClick() == true
+            }
+            ui.expect("你想学什么？")
+            ui.recreate()
+            ui.expect("你想学什么？")
+            ui.onActivity { activity ->
+                activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    .hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+            }
+            instrumentation.uiAutomation.waitForIdle(500, 4000)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            // The toolbar and the graph action both say 新建课程. Wait for the graph itself.
+            ui.expect("搜索知识点")
+            instrumentation.uiAutomation.waitForIdle(400, 4000)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            await("Return to the tablet graph after the restored course") {
+                automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("我的知识图谱")
+                    ?.any { it.isVisibleToUser } == true
+            }
+            instrumentation.uiAutomation.waitForIdle(450, 4000)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            await("Return to the tablet home screen") {
+                automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("今天想学什么")
+                    ?.any { it.isVisibleToUser } == true
+            }
+            instrumentation.uiAutomation.waitForIdle(450, 4000)
+            // Exit through system Back after the restored workspace reaches its root.
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            await("Leave the tablet home screen") {
+                automation.rootInActiveWindow?.packageName?.toString() != app.packageName
+            }
+        }
+    }
+
+    @Test
     fun unconfiguredApiCanBeOpenedAndLeftWithoutLosingDraftOrChangingBilling() {
         assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
         val before = app.providerPreferences.all
@@ -174,17 +217,17 @@ class TabletJourneyTest {
             ui.write("这段话还没发送")
             ui.click("发送")
             dialogAction("连接模型后发送", "去连接")
-            ui.click("配置接口")
+            ui.click("配置 API")
             ui.expect("先保存兼容接口")
             ui.onScreen("API setup is ready") {
                 filterIsInstance<EditText>().any { it.id == R.id.runtime_custom_url && it.isEnabled }
             }
             instrumentation.uiAutomation.waitForIdle(400, 4000)
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            ui.expect("配置接口")
+            ui.expect("配置 API")
             ui.click("返回")
             ui.expectDraft("这段话还没发送")
-            ui.expect("未连接")
+            ui.expect("未配置")
             assertTrue(before == app.providerPreferences.all)
         }
     }
@@ -232,8 +275,8 @@ class TabletJourneyTest {
                 ui.click("添加材料")
                 await("Choose a local PDF from the attachment menu") {
                     val root = automation.rootInActiveWindow ?: return@await false
-                    if (root.findAccessibilityNodeInfosByText("从相册选图").none { it.isVisibleToUser }) return@await false
-                    root.findAccessibilityNodeInfosByText("选择 PDF 教材").firstOrNull {
+                    if (root.findAccessibilityNodeInfosByText("从相册选择").none { it.isVisibleToUser }) return@await false
+                    root.findAccessibilityNodeInfosByText("打开 PDF").firstOrNull {
                         it.isVisibleToUser && it.isClickable
                     }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
                 }
@@ -255,7 +298,7 @@ class TabletJourneyTest {
                 ui.click("学习首页", viaMenu = true)
                 ui.click("试读教材")
                 ui.click("练一道同类题")
-                ui.expect("练习题 · 样例")
+                ui.expect("练习题 · 示例")
                 ui.expectDraft("")
                 ui.click("查看一级提示")
                 ui.click("查看二级提示")

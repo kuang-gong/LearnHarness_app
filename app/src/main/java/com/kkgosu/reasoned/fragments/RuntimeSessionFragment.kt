@@ -1,5 +1,8 @@
 package com.kkgosu.reasoned.fragments
 
+import com.kkgosu.reasoned.ui.text.tabletLabels
+import com.kkgosu.reasoned.model.LessonDisplayItem.TextDisplayItem
+import com.kkgosu.reasoned.ui.text.researchText
 import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.app.Dialog
@@ -176,7 +179,7 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
                             runtime.chooseMechanic(if (index == 1) "recall" else "choice")
                             dialog?.dismiss()
                         }
-                    ).createView(content.context)).setNegativeButton(android.R.string.cancel, null)
+                    ).createView(content.context)).setNegativeButton(R.string.dialog_cancel, null)
                     .setOnDismissListener { dialog = null }.show()
             true
         }
@@ -191,7 +194,7 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
             val prompt = AlertDialog.Builder(content.context).setTitle(R.string.native_steer)
                 .setMessage(R.string.native_steer_note).setView(content)
                 .setPositiveButton(R.string.runtime_send, null)
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .setOnDismissListener { dialog = null }.create()
             dialog = prompt; prompt.show()
             prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -211,8 +214,8 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
             val callId = runtime.state.value?.takeIf { it.id == sessionId }?.question?.callId
             if (callId != null) dialog = AlertDialog.Builder(content.context).setTitle(R.string.runtime_question_dismiss)
                 .setMessage(R.string.runtime_question_dismiss_warning)
-                .setPositiveButton(android.R.string.ok) { _, _ -> runtime.dismissQuestion(callId) }
-                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.dialog_ok) { _, _ -> runtime.dismissQuestion(callId) }
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .setOnDismissListener { dialog = null }.show()
             true
         }
@@ -220,8 +223,8 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
         R.id.practice_dismiss -> {
             dialog = AlertDialog.Builder(content.context).setTitle(R.string.practice_dismiss)
                 .setMessage(R.string.practice_dismiss_warning)
-                .setPositiveButton(android.R.string.ok) { _, _ -> runtime.dismissProblem() }
-                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.dialog_ok) { _, _ -> runtime.dismissProblem() }
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .setOnDismissListener { dialog = null }.show()
             true
         }
@@ -238,7 +241,7 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
             else dialog = AlertDialog.Builder(content.context).setTitle(R.string.research_enable_warning)
                 .setMessage(R.string.research_permission)
                 .setPositiveButton(R.string.research_enable) { _, _ -> runtime.allowResearch(true) }
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .setOnDismissListener { dialog = null }.show()
             true
         }
@@ -580,7 +583,20 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
         try {
             val follow = !lessonList.canScrollVertically(1)
             val requested = arguments?.getLong("message", -1) ?: -1
-            val items = state.displayItems
+            val items = if (!context.tabletLabels) state.displayItems else {
+                val reports = state.research.iterator()
+                state.displayItems.map { item ->
+                    when {
+                        item !is TextDisplayItem -> item
+                        item.tabletText != null -> item.copy(text = item.tabletText)
+                        item.role == Role.RESEARCH && reports.hasNext() -> {
+                            val report = reports.next()
+                            if (item.text == report.transcript()) item.copy(text = context.researchText(report)) else item
+                        }
+                        else -> item
+                    }
+                }
+            }
             val target = if (requested == -1L) -1 else items.indexOfFirst { it.id == requested }
             val learner = state.items.lastOrNull { it.role == Role.LEARNER }
             // A newly committed reply follows the tail even when the learner was reading history.
@@ -862,7 +878,7 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
         val context = content.context
         if (sample) {
             dialog = AlertDialog.Builder(context).setTitle(R.string.sample_session_title)
-                .setMessage(R.string.sample_offline_notice).setPositiveButton(android.R.string.ok, null)
+                .setMessage(R.string.sample_offline_notice).setPositiveButton(R.string.dialog_ok, null)
                 .setOnDismissListener { dialog = null }.show()
             return
         }
@@ -917,7 +933,7 @@ class RuntimeSessionFragment : ToolbarFragment(R.layout.fragment_shell) {
             ).filter { it.isNotBlank() }.joinToString("\n")
             val builder =
                 AlertDialog.Builder(context).setTitle(R.string.runtime_context).setMessage(message)
-                    .setPositiveButton(android.R.string.ok, null)
+                    .setPositiveButton(R.string.dialog_ok, null)
             if (plan) builder.setNeutralButton(R.string.chatgpt_manage_usage) { _, _ ->
                 ChatGptAuth.openUsage(
                     activity

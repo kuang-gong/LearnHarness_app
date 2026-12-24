@@ -1,5 +1,6 @@
 package com.kkgosu.reasoned.controllers
 
+import com.kkgosu.reasoned.ui.text.failureSummary
 import android.app.Application
 import android.content.Context
 import com.kkgosu.reasoned.R
@@ -43,7 +44,7 @@ internal fun Context.extractionStatus(status: ExtractionStatus): String = when (
     "complete" -> getString(R.string.knowledge_complete, status.nodes, status.chains)
     "empty" -> getString(R.string.knowledge_no_pending)
     "interrupted" -> getString(R.string.knowledge_interrupted)
-    "error" -> getString(R.string.knowledge_error, status.error)
+    "error" -> getString(R.string.knowledge_error, failureSummary(status.error))
     else -> ""
 }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dialog_ok">@android:string/ok</string>
+    <string name="dialog_cancel">@android:string/cancel</string>
+    <string name="unnamed_document">Document</string>
+    <string name="probe_example_question">这一步对吗？只给 H1。</string>
+</resources>

@@ -154,7 +154,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         views.findViewById<Button>(R.id.chatgpt_reset).setOnClickListener {
             dialog = AlertDialog.Builder(views.context).setTitle(R.string.chatgpt_reset)
                 .setMessage(if (tabletRoute == "plan") R.string.tablet_plan_reset_warning else R.string.chatgpt_reset_warning)
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .setPositiveButton(R.string.chatgpt_reset) { _, _ ->
                     action {
                         app.runtime.stop().join(); app.extraction.stop()?.join()
@@ -484,8 +484,8 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
         }
         return AlertDialog.Builder(input.context).setTitle(R.string.provider_model_manual)
             .setView(body)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.dialog_ok, null)
+            .setNegativeButton(R.string.dialog_cancel, null)
             .create().apply {
                 window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 show()
@@ -720,7 +720,7 @@ class ProviderSettingsFragment : ToolbarFragment(R.layout.fragment_shell) {
                             AlertDialog.Builder(views.context)
                                 .setTitle(if (tablet) R.string.chatgpt_use_plan else R.string.chatgpt_welcome_title)
                                 .setMessage(if (tablet) R.string.tablet_plan_welcome else R.string.chatgpt_welcome)
-                                .setPositiveButton(if (tablet) android.R.string.ok else R.string.chatgpt_got_it) { _, _ ->
+                                .setPositiveButton(if (tablet) R.string.dialog_ok else R.string.chatgpt_got_it) { _, _ ->
                                     action { app.chatGpt.acknowledgeWelcome(welcomeAccount) }
                                 }
                                 .setOnDismissListener { dialog = null }.show()

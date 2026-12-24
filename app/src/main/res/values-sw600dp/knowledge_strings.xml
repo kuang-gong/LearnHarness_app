@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learning_plan">学习计划</string>
+    <string name="plan_ready">开始前请确认学习计划，也可以先提出修改意见。</string>
+    <string name="plan_change_hint">你想怎样调整学习计划？</string>
+    <string name="plan_send_changes">发送修改意见</string>
+    <string name="plan_approve">确认学习计划</string>
+    <string name="plan_missing">回答初始问题后，这里会显示学习计划。</string>
+    <string name="plan_notice">「当前」和「已查看」只表示学习进度，不代表掌握程度。箭头从需要先学的步骤指向后续步骤。</string>
+    <string name="plan_current">当前</string>
+    <string name="plan_visited">已查看</string>
+    <string name="plan_upcoming">待学习</string>
+    <string name="plan_requires">需先学习 %1$s</string>
+    <string name="plan_progress">已查看 %1$d 步，共 %2$d 步</string>
+    <string name="plan_graph">查看步骤关系图</string>
+    <string name="plan_dependencies">第 %1$d 步 · %2$s</string>
+    <string name="knowledge_update">更新知识图谱</string>
+    <string name="knowledge_stop">停止更新图谱</string>
+    <string name="knowledge_no_pending">暂无新的讲解内容。问题、回答和学习计划不会加入图谱。</string>
+    <string name="knowledge_extracting">正在提取知识点…</string>
+    <string name="knowledge_auditing">正在核对重复的知识点…</string>
+    <string name="knowledge_merging">正在保存图谱依据…</string>
+    <string name="knowledge_complete">图谱已更新，新增 %1$d 个知识点和 %2$d 条论证。</string>
+    <string name="knowledge_interrupted">图谱更新已停止。已保存的内容会保留，剩余内容稍后可继续处理。</string>
+    <string name="knowledge_error">图谱更新已停止（%1$s）。你可以继续学习，剩余内容稍后可继续处理。</string>
+    <string name="knowledge_empty">还没有知识点。请进入课程，从菜单中选择「更新知识图谱」。图谱只收录讲解内容，不包括问题、回答和学习计划。</string>
+    <string name="knowledge_sample">示例图谱</string>
+    <string name="knowledge_real">我的知识图谱</string>
+    <string name="knowledge_tokens">图谱用量单独统计，输入 %1$d 个词元，输出 %2$d 个词元</string>
+    <string name="knowledge_pending">图谱还有 %1$d 段讲解待处理，约 %2$d 个词元</string>
+</resources>

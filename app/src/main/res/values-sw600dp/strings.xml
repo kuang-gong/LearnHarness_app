@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StudySteps</string>
+    <string name="dialog_ok">确定</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="unnamed_document">未命名文档</string>
+    <string name="probe_example_question">这一步对吗？只给一级提示。</string>
+    <string name="knowledge_graph_label">知识图谱</string>
+    <string name="home_title">我的知识图谱</string>
+    <string name="home_empty">暂无知识点。可在课程菜单中更新知识图谱。</string>
+    <string name="return_home">返回首页</string>
+    <string name="style_reference">样式参考</string>
+    <string name="sample_lesson_label">示例课程</string>
+    <string name="sample_lesson_title">梯度下降</string>
+    <string name="sample_plan_title">示例学习计划</string>
+    <string name="sample_lesson_description">从函数的斜率出发，逐步找到最小值。</string>
+    <string name="open_sample_lesson">探索梯度下降</string>
+    <string name="prediction_label">先猜一猜</string>
+    <string name="reveal_question">检查理解</string>
+    <string name="resume_question">继续回答</string>
+    <string name="read_lesson">阅读课程</string>
+    <string name="confidence_label">把握程度 %1$d%%</string>
+    <string name="confidence_unavailable">未填写把握程度</string>
+    <string name="confidence_accessibility">对答案的把握程度</string>
+    <string name="thinking_label">你的思路</string>
+    <string name="thinking_hint">写下你的思路（可选）</string>
+    <string name="submit_answer">提交答案</string>
+    <string name="your_answer">你的答案</string>
+    <string name="your_answer_confidence">你的答案（把握程度 %1$d%%）</string>
+    <string name="your_note">你的笔记</string>
+    <string name="composer_hint">提问或分享你的思路…</string>
+    <string name="composer_preview_hint">输入问题查看预设回复，不会连接模型。</string>
+    <string name="send_note">发送</string>
+    <string name="stop_stream">停止</string>
+    <string name="resume_stream">继续</string>
+    <string name="mock_limit">已达到离线示例上限</string>
+    <string name="markdown_important">重点</string>
+</resources>

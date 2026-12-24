@@ -160,7 +160,7 @@ internal class TabletViews(val host: TabletFragment, val windowDp: Int, val heig
             setSelection(length())
             isEnabled = !busy
         }
-        val send = if (sending) icon(R.drawable.pad_ic_stop, "停止", ink, bg) { host.stopRequest() }
+        val send = if (sending) icon(R.drawable.pad_ic_stop, "停止请求", ink, bg) { host.stopRequest() }
             else icon(R.drawable.pad_ic_send, "发送", ink, bg) { host.send() }
         fun enabled() {
             send.isEnabled = sending || (!busy && input.text.isNotBlank())
@@ -193,11 +193,11 @@ internal class TabletViews(val host: TabletFragment, val windowDp: Int, val heig
                 grow(label(name))
             }.action(name) { popup.dismiss(); open() })
         }
-        option("选择 PDF 教材", R.drawable.pad_ic_file) { host.pick(true) }
+        option("打开 PDF", R.drawable.pad_ic_file) { host.pick(true) }
         list.divider()
-        option("拍照识题", R.drawable.pad_ic_camera) { host.camera() }
+        option("拍照", R.drawable.pad_ic_camera) { host.camera() }
         list.divider()
-        option("从相册选图", R.drawable.pad_ic_image) { host.pick(false) }
+        option("从相册选择", R.drawable.pad_ic_image) { host.pick(false) }
         popup.setBackgroundDrawable(shape(bg, 20, line))
         popup.elevation = dp(9).toFloat()
         popup.isOutsideTouchable = true

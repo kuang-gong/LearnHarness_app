@@ -28,6 +28,7 @@ import com.kkgosu.reasoned.fragments.ProviderSettingsFragment
 import com.kkgosu.reasoned.fragments.StudyProbeFragment
 import com.kkgosu.reasoned.fragments.tablet.Screen.*
 import com.kkgosu.reasoned.storage.ProbeMedia
+import com.kkgosu.reasoned.ui.text.runtimeError
 import java.io.File
 import kotlinx.coroutines.*
 import me.grishka.appkit.Nav
@@ -56,7 +57,11 @@ class TabletFragment : AppKitFragment() {
     private var prepare: Job? = null
     private var connection: Job? = null
     private var backRegistered = false
-    private val onBack = Runnable { back() }
+    // On API 33+ the system can dispatch directly to a restored background fragment.
+    // Let AppKit resolve the visible course/settings stack before touching the workspace.
+    private val onBack = Runnable {
+        if (isVisible) back() else activity?.onBackPressed()
+    }
     private val trail = mutableListOf<String>()
     private var chat = ""
     private var useSample = false
@@ -167,7 +172,7 @@ class TabletFragment : AppKitFragment() {
     }
 
     internal fun go(next: Screen, conversation: String = "", demo: Boolean = false, push: Boolean = true) {
-        if (sending || loading) { toast("请先等待完成或停止当前操作"); return }
+        if (sending || loading) { toast("请等待当前操作完成，或先将其停止。"); return }
         saveDraft()
         hideKeyboard()
         if (push && next != HOME && (screen != next || (next == TALK && chat != conversation))) {
@@ -274,7 +279,12 @@ class TabletFragment : AppKitFragment() {
 
     private fun importFile(mode: Task, uri: Uri, capture: File?) {
         val material = if (mode == Task.PAGE) "教材" else "题图"
-        confirm("使用新$material", "将文件保存在本机，替换上一次导入的$material 和对应问答。选择文件不会调用模型。",
+        val message = if (book.file(mode) == null) {
+            "将新${material}保存在这台平板上。导入时不会调用模型。"
+        } else {
+            "导入成功后，旧${material}和相关问答、草稿将被删除，无法在应用内恢复。导入时不会调用模型。"
+        }
+        confirm("使用新$material", message,
             "使用$material", "取消", { capture?.delete() }) {
             preparePage(1, mode, uri, capture)
         }
@@ -329,6 +339,7 @@ class TabletFragment : AppKitFragment() {
     internal fun zoom() {
         val bitmap = preview?.bitmap ?: return
         showDialog(dialogBuilder().setView(ImageView(activity).apply {
+            contentDescription = if (screen == BOOK) "教材第 $pageNumber 页放大图" else "当前题图放大图"
             setImageBitmap(bitmap); adjustViewBounds = true
         }).setPositiveButton("关闭", null), expand = true)
     }
@@ -368,7 +379,9 @@ class TabletFragment : AppKitFragment() {
         Nav.go(activity, if (graph) HomeFragment::class.java else StudyProbeFragment::class.java, Bundle())
     }
     internal fun clear() {
-        confirm("清除平板学习记录？", "将移除导入的教材、题图、平板问答和草稿。不会清除模型配置或原有课程。", "清除") {
+        confirm("清除这台平板的学习记录？",
+            "将删除导入的教材、题图、平板问答和草稿。清除后无法在应用内恢复。\n\n保留模型配置、显示偏好和原有课程。",
+            "确认清除") {
             currentId = ""
             book.clear()
             go(HOME)
@@ -402,7 +415,7 @@ class TabletFragment : AppKitFragment() {
         if (prompt.isBlank() || sending || loading) return
         val remote = target
         if (remote == null) {
-            confirm("连接模型后发送", "先选择 ChatGPT 订阅或自定义 API 并设置模型。草稿会保留，返回后请确认并再次发送。",
+            confirm("连接模型后发送", "请选择 ChatGPT 订阅或自定义 API 并设置模型。草稿会保留，返回后再确认发送。",
                 "去连接", "继续编辑") { go(CONNECT) }
             return
         }
@@ -416,8 +429,9 @@ class TabletFragment : AppKitFragment() {
         val question = TabletQuestion(if (context.isEmpty()) prompt else "$context\n$prompt",
             thread.turns.takeLast(TabletQuestion.MAX_TURNS), media, level)
         val source = if (remote.plan) "ChatGPT 订阅" else "自定义 API"
-        val attachment = if (media != null) "和当前一张预览图" else if (context.isNotEmpty()) "和当前样例文字" else ""
-        confirm("确认发送", "$source · ${remote.destination}\n模型　${remote.model}\n\n$prompt\n\n将发送本次问题、当前对话最近 ${question.history.size} 轮$attachment。可能消耗订阅额度或产生费用。", "发送") {
+        val cost = if (remote.plan) "可能消耗 ChatGPT 订阅额度或点数。" else "可能产生 API 费用。"
+        val message = "$source · ${remote.destination}\n模型　${remote.model}\n\n$prompt\n\n${question.sendSummary(screen)}$cost"
+        confirm("确认发送", message, "发送") {
             hideKeyboard()
             sending = true
             render()
@@ -444,12 +458,17 @@ class TabletFragment : AppKitFragment() {
                     book.save(currentId, thread)
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
-                    val message = when ((e as? ProviderFailure)?.reason) {
-                        "probe_changed" -> "连接已变更，请重新检查模型和发送目标。"
-                        "probe_hint" -> "模型未按提示格式返回，已隐藏原文。请检查模型并重试。"
-                        else -> "未收到完整回复，请检查网络、连接和模型。问题仍保留，未自动重试。"
+                    val failure = when (val reason = (e as? ProviderFailure)?.reason?.substringBefore(':')) {
+                        "probe_changed" -> "配置已变更，请重新核对服务和模型。"
+                        "probe_hint" -> "未能生成本级提示，已隐藏不符合要求的回复。重试可能再次计费。"
+                        "rate_limit" -> getString(R.string.probe_error_quota)
+                        "unauthorized", "key_missing" -> getString(R.string.probe_error_auth)
+                        "invalid_request" -> getString(R.string.probe_error_server)
+                        "timeout", "probe_stream", "incomplete", null ->
+                            "未收到完整回复，请检查网络和模型设置。未自动重发，重试可能再次计费。"
+                        else -> activity.runtimeError(reason)
                     }
-                    note("请求未完成", message)
+                    note("请求未完成", failure)
                 } finally {
                     if (coroutineContext[Job]?.isActive == true) { sending = false; render() }
                 }
@@ -506,4 +525,24 @@ class TabletFragment : AppKitFragment() {
         root = null
         super.onDestroyView()
     }
+}
+
+/** Report only what accompanies the question, using the same bounded history as the request. */
+internal fun TabletQuestion.sendSummary(screen: Screen): String = buildString {
+    append("将发送本次问题")
+    val material = when (image?.task) {
+        Task.PAGE -> "当前页图片"
+        Task.HINT -> "当前题图"
+        null -> if (screen == BOOK || screen == PHOTO) "当前示例文字" else null
+    }
+    if (material != null) append(if (history.isEmpty()) "和" else "、").append(material)
+    if (history.isNotEmpty()) {
+        val scope = when (screen) {
+            BOOK -> "本页"
+            PHOTO -> "本题"
+            else -> "本次对话"
+        }
+        append("和${scope}最近 ${history.size} 轮问答")
+    }
+    append("。")
 }

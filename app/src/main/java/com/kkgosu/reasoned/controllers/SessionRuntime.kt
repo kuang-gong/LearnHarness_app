@@ -477,7 +477,7 @@ internal class SessionRuntime(
             mutable.value = store.saveNative(s.copy(nativeRecord = NativePractice.input(s.nativeRecord, "next"), error = ""))
             turnNative(); return@command
         }
-        val next = append(s, "Next problem", Role.LEARNER).copy(
+        val next = append(s, application.getString(R.string.practice_next), Role.LEARNER).copy(
             practiceReady = true,
             protocol = JSONArray(s.protocol).put(userMessage("Next problem")).toString()
         )

@@ -119,7 +119,7 @@ private fun TabletViews.header() = row().apply {
     grow(label(if (screen == HOME) "今天想学什么？" else screen.title,
         if (windowDp < 420) 17 else if (narrow) 20 else if (screen == HOME) 29 else 23, true))
     if (screen == HOME) {
-        val state = if (host.target == null) "未连接" else "已连接"
+        val state = if (host.target == null) "未配置" else "已配置"
         put(row().apply {
             inset(12, 5)
             if (windowDp >= 480) { put(art(R.drawable.pad_ic_plug, muted), dp(18), dp(18)); space(7) }
@@ -138,7 +138,7 @@ private fun TabletViews.header() = row().apply {
         if (!narrow) {
             space(5)
             put(icon(if (host.focus) R.drawable.pad_ic_restore else R.drawable.pad_ic_focus,
-                if (host.focus) "恢复讲解" else "专注阅读") { host.toggleFocus() }, dp(48))
+                if (!host.focus) "专注阅读" else if (pdf) "恢复讲解" else "恢复提示") { host.toggleFocus() }, dp(48))
         }
     } else if (windowDp >= 385 || screen != HOME) {
         put(icon(if (dark) R.drawable.pad_ic_sun else R.drawable.pad_ic_moon,
@@ -156,7 +156,7 @@ private fun TabletViews.home(body: LinearLayout) = with(body) {
         val heading = column().apply {
             put(label(if (pdf) "学教材" else "拍题提示", if (roomy) 24 else 18, true,
                 if (pdf) ink else tone("#974619","#F7BB87")))
-            put(label(if (pdf) "逐页讲解 PDF" else "分步找出错因", if (roomy) 15 else 13, color = muted), top = 5)
+            put(label(if (pdf) "逐页讲解 PDF" else "按步骤检查解法", if (roomy) 15 else 13, color = muted), top = 5)
         }
         if (roomy) grow(heading) else put(heading)
         val image = art(if (pdf) R.drawable.pad_art_book else R.drawable.pad_art_photo)
@@ -188,7 +188,7 @@ private fun TabletViews.home(body: LinearLayout) = with(body) {
         inset(22, 16)
         put(row().apply {
             put(art(R.drawable.pad_ic_sparkles, leaf), dp(21), dp(21)); space(8)
-            put(label("离线样例", 15, false, muted))
+            put(label("离线示例", 15, false, muted))
         })
         put(label("斜面上的滑块", 21, true), top = 9)
         put(art(R.drawable.pad_art_slope), MATCH, dp(134), top = 6)

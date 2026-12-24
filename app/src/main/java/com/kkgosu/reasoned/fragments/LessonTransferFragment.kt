@@ -1,5 +1,6 @@
 package com.kkgosu.reasoned.fragments
 
+import com.kkgosu.reasoned.ui.text.transferBlocker
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ContentResolver
@@ -203,7 +204,7 @@ class LessonTransferFragment : ToolbarFragment(R.layout.fragment_shell) {
         }
         val views = page ?: return
         if (value.blockers.isNotEmpty()) {
-            views.findViewById<TextView>(R.id.transfer_status).text = views.context.getString(R.string.transfer_blocked, value.blockers.joinToString("\n"))
+            views.findViewById<TextView>(R.id.transfer_status).text = views.context.getString(R.string.transfer_blocked, value.blockers.joinToString("\n", transform = views.context::transferBlocker))
             return
         }
         val conflicts = value.lessons.filter { it.kind == "conflict" }
@@ -267,7 +268,7 @@ class LessonTransferFragment : ToolbarFragment(R.layout.fragment_shell) {
                             dialog?.dismiss()
                             show(index)
                         }).createView(content.context))
-                        .setNegativeButton(android.R.string.cancel, null).show()
+                        .setNegativeButton(R.string.dialog_cancel, null).show()
                 }
             }
             cacheName?.let { File(activity.cacheDir, it).delete() }; cacheName = null
@@ -291,7 +292,7 @@ class LessonTransferFragment : ToolbarFragment(R.layout.fragment_shell) {
                             if (id in selected) selected -= id else selected += id
                             dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = selected.size in 1..100
                         }).createView(content.context))
-                    .setNegativeButton(android.R.string.cancel, null)
+                    .setNegativeButton(R.string.dialog_cancel, null)
                     .setPositiveButton(if (sendToComputer) R.string.lan_send else R.string.transfer_export) { _, _ ->
                         if (sendToComputer) prepareLanSend(selected.toList()) else prepareExport(selected.toList())
                     }.show()
@@ -348,13 +349,13 @@ class LessonTransferFragment : ToolbarFragment(R.layout.fragment_shell) {
                     android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             }
             dialog = AlertDialog.Builder(views.context).setTitle(R.string.lan_enter).setView(content)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.lan_connect) { _, _ -> pairLan(input.text.toString().trim()) }.show()
+                .setNegativeButton(R.string.dialog_cancel, null).setPositiveButton(R.string.lan_connect) { _, _ -> pairLan(input.text.toString().trim()) }.show()
         }
         views.findViewById<Button>(R.id.lan_send).setOnClickListener { selectExportLessons(sendToComputer = true) }
         views.findViewById<Button>(R.id.lan_receive).setOnClickListener { receiveLan() }
         views.findViewById<Button>(R.id.lan_retry).setOnClickListener { retryLan() }
         views.findViewById<Button>(R.id.lan_discard).setOnClickListener {
-            dialog = AlertDialog.Builder(views.context).setMessage(R.string.lan_discard_notice).setNegativeButton(android.R.string.cancel, null)
+            dialog = AlertDialog.Builder(views.context).setMessage(R.string.lan_discard_notice).setNegativeButton(R.string.dialog_cancel, null)
                 .setPositiveButton(R.string.lan_discard) { _, _ -> lanAction { clearApproval(); finishLanOperation() } }.show()
         }
         views.findViewById<View>(R.id.lan_forget).setOnClickListener { lanAction {
@@ -515,7 +516,7 @@ class LessonTransferFragment : ToolbarFragment(R.layout.fragment_shell) {
                     val id = rows.getJSONObject(index).getString("id")
                     if (id in selected) selected -= id else selected += id
                     dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = selected.size in 1..100
-                }).createView(content.context)).setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.lan_receive) { _, _ ->
+                }).createView(content.context)).setNegativeButton(R.string.dialog_cancel, null).setPositiveButton(R.string.lan_receive) { _, _ ->
                 lanAction {
                     clearApproval(); status(R.string.lan_working)
                     val bytes = withContext(Dispatchers.IO) { lan.export(target, selected.toList()) }

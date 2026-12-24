@@ -1,5 +1,6 @@
 package com.kkgosu.reasoned.storage
 
+import com.kkgosu.reasoned.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -215,7 +216,7 @@ internal class ProbeMedia(context: Context) {
         label("θ", 88, 244, 18)
         label("光滑斜面，滑块从静止释放。", 283, 142, 20)
         val lines = when (index) {
-            0 -> listOf("① 取沿斜面向下为正。", "② 沿斜面有 ma = −mg sin θ。", "这一步对吗？只给 H1。")
+            0 -> listOf("① 取沿斜面向下为正。", "② 沿斜面有 ma = −mg sin θ。", app.getString(R.string.probe_example_question))
             1 -> listOf("研究对象为滑块。", "重力方向竖直向下。", "支持力方向垂直斜面。")
             else -> listOf("取沿斜面向下为正。", "将重力分解到两条坐标轴上。", "沿斜面的分量如何判断？")
         }

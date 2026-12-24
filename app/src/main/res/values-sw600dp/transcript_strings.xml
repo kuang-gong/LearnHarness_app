@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transcript_your_thinking">你的思路</string>
+    <string name="transcript_agent_thinking">模型推理摘要</string>
+    <string name="transcript_open">%1$s ▾</string>
+    <string name="transcript_close">%1$s ▴</string>
+    <string name="transcript_expanded">已展开</string>
+    <string name="transcript_collapsed">已收起</string>
+    <string name="transcript_correct">✓ 回答正确</string>
+    <string name="transcript_incorrect">✗ 回答错误</string>
+    <string name="transcript_check">知识检查</string>
+    <string name="transcript_predict">预测</string>
+    <string name="transcript_reading_thinking">阅读时的思考</string>
+    <string name="transcript_probe">初始问题</string>
+    <string name="transcript_confidence">你的把握为 %1$d%%</string>
+    <string name="transcript_why">答案解析</string>
+    <string name="transcript_reference">参考答案</string>
+    <string name="transcript_result">%1$s — %2$s</string>
+    <string name="transcript_selected">已选</string>
+    <string name="transcript_key">正确选项</string>
+    <string name="transcript_selected_key">已选，正确</string>
+    <string name="transcript_selected_incorrect">已选，错误</string>
+</resources>

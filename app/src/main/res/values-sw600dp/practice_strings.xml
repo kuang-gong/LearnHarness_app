@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_learning">学习</string>
+    <string name="session_practice">练习</string>
+    <string name="practice_intro">你想练习什么？</string>
+    <string name="practice_targets">知识点（已选 %1$d 个）</string>
+    <string name="practice_choose">最多选择 8 个知识点</string>
+    <string name="practice_targets_note">可选。不选时会按你输入的主题出题。</string>
+    <string name="practice_empty">还没有保存的知识点。可以直接输入练习主题。</string>
+    <string name="practice_limit">最多可选 8 个知识点。</string>
+    <string name="practice_working">请尝试解题，也可以请求提示。</string>
+    <string name="practice_paused">可以开始下一题了。</string>
+    <string name="practice_next">下一题</string>
+    <string name="practice_dismiss">跳过本题，不看解答</string>
+    <string name="practice_dismiss_warning">要跳过本题且不显示解答吗？已提交的内容和草稿会保留。本次操作不会调用模型。</string>
+    <string name="practice_dismissed">已跳过本题，未显示解答。</string>
+    <string name="practice_solution">模型预先给出的解答</string>
+    <string name="practice_verdict_notice">模型评估结果，未经独立核实</string>
+    <string name="practice_thinking_hint">写下思路或答案，也可以请求提示…</string>
+    <string name="research_allow">联网检索</string>
+    <string name="research_permission">搜索词会发送给 Brave，公开网页的正文会发送给所选模型。搜索和模型调用都可能产生费用。网站不会收到你的账号 Cookie。检索来源保存在本机。请勿输入敏感信息或私密链接。</string>
+    <string name="research_settings">Brave 搜索</string>
+    <string name="research_key_hint">Brave 搜索 API 密钥</string>
+    <string name="research_key_note">密钥选填。未配置时只能读取已知链接。Brave 搜索单独计费。</string>
+    <string name="research_save_key">保存 Brave 密钥</string>
+    <string name="research_forget_key">移除 Brave 密钥</string>
+    <string name="research_key_saved">密钥已保存</string>
+    <string name="research_key_absent">尚未保存密钥</string>
+    <string name="research_report_label">根据检索来源整理，未经独立核实</string>
+    <string name="research_enable_warning">开启联网检索？</string>
+    <string name="research_enable">开启检索</string>
+    <string name="research_sources">检索报告与已保存的来源</string>
+    <string name="research_no_reports">暂无检索报告。</string>
+    <string name="research_source_meta">%1$s\n获取时间 %2$s\n摘录的 SHA-256 校验值 %3$s\n已保存的摘录（可能不完整，未经独立核实）</string>
+</resources>

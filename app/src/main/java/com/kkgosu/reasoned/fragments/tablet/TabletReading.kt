@@ -6,6 +6,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT as MATCH
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT as WRAP
 import android.widget.LinearLayout
 import com.kkgosu.reasoned.R
+import com.kkgosu.reasoned.controllers.TabletQuestion
 import com.kkgosu.reasoned.fragments.tablet.Screen.*
 
 internal fun TabletViews.workspace(): View {
@@ -47,14 +48,15 @@ private fun TabletViews.material(pdf: Boolean) = column().apply {
         } else if (host.sample) {
             val index = if (pdf) host.pageNumber - 1 else 2
             put(row().apply {
-                grow(label(if (pdf) "高中物理 · 样例" else "练习题 · 样例", 15, true, leaf))
+                grow(label(if (pdf) "高中物理 · 示例" else "练习题 · 示例", 15, true, leaf))
                 put(label(if (pdf) "第 3 章　相互作用" else "题目与解答", 14, color = muted), WRAP)
             })
             space(12); divider(); space(18)
             put(label(Lesson.titles[index], if (narrow) 23 else 28, true))
             put(label(Lesson.material[index], textSize + 1).apply { setLineSpacing(0f, 1.35f) }, top = 14)
             val figure = art(if (index == 1) R.drawable.pad_art_axis else R.drawable.pad_art_slope)
-            figure.contentDescription = "斜面上的滑块，重力竖直向下，支持力垂直于斜面"
+            figure.contentDescription = if (index == 1) "斜面上的滑块，蓝色箭头沿斜面向下，表示 x 轴正方向。"
+                else "斜面上的滑块，重力竖直向下，支持力垂直于斜面。"
             figure.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             put(figure, MATCH, dp(when {
                 narrow -> 183
@@ -69,7 +71,7 @@ private fun TabletViews.material(pdf: Boolean) = column().apply {
             val preview = host.preview
             if (preview == null) {
                 put(label("无法打开上次的材料，请重新选择。", 17))
-                put(button(if (pdf) "选择新教材" else "选择新题目") { host.pick(pdf) }, top = 16)
+                put(button(if (pdf) "打开 PDF" else "从相册选择") { host.pick(pdf) }, top = 16)
             } else {
                 put(label(if (pdf) "我的教材 · 第 ${host.pageNumber} 页" else "我的题图", 15, true, leaf))
                 put(android.widget.ImageView(ctx).apply {
@@ -94,9 +96,10 @@ private fun TabletViews.material(pdf: Boolean) = column().apply {
         val n = host.pageNumber
         val pages = host.pageCount
         nav.put(pageAction("上一页", R.drawable.pad_ic_left, n > 1) { host.page(n - 1) }, WRAP)
-        nav.grow(label(if (host.loading) "读取中…" else "第 $n / $pages 页", 15, color = muted).apply {
+        val pageLabel = if (host.loading) "读取中…" else "第 $n 页，共 $pages 页"
+        nav.grow(label(pageLabel, 15, color = muted).apply {
             gravity = Gravity.CENTER
-        }.action("跳转页码") { if (pages > 1) host.jump() })
+        }.action(if (pages > 1) "$pageLabel，点按跳页" else pageLabel) { if (pages > 1) host.jump() })
         nav.put(pageAction("下一页", R.drawable.pad_ic_right, n < pages) { host.page(n + 1) }, WRAP)
     } else {
         nav.put(pageAction("重新拍照", R.drawable.pad_ic_camera) { host.camera() }, WRAP)
@@ -135,7 +138,9 @@ private fun TabletViews.assistant(pdf: Boolean) = column().apply {
         space(8)
         grow(label(if (pdf) "本页讲解" else "分级提示", 20, true))
         if (pdf) put(icon(R.drawable.pad_ic_type, "切换阅读字号") { host.toggleText() }, dp(48))
-        else put(label("$level / 3", 16, color = muted), WRAP)
+        else put(label("$level / 3", 16, color = muted).apply {
+            contentDescription = if (level == 0) "未展开提示，共 3 级" else "当前第 $level 级提示，共 3 级"
+        }, WRAP)
     }, h = dp(48))
     val body = column()
     fun tip(name: String, text: String) = body.put(row().apply {
@@ -154,14 +159,14 @@ private fun TabletViews.assistant(pdf: Boolean) = column().apply {
                 body.put(label(Lesson.explanations[p - 1], textSize).apply { setLineSpacing(0f, 1.24f) }, top = 8)
                 tip("想一想", Lesson.reflection[p - 1])
             } else if (host.thread.explanation.isEmpty()) {
-                body.put(label("只预览当前页。点「讲解本页」或输入问题，确认后才会发送。", textSize, color = muted), top = 12)
+                body.put(label("翻页不会发送图片。点「讲解本页」或输入问题，确认后才会发送当前页图片和问题。", textSize, color = muted), top = 12)
             }
             if (host.thread.explanation.isNotBlank()) body.put(label(host.thread.explanation, textSize).apply {
                 setTextIsSelectable(true)
             }, top = 8)
         } else {
             if (host.sample) body.put(label("已读到你的式子 Gₓ = −mg sin θ。\n先检查分量的方向，再检查大小。", textSize), top = 8)
-            else body.put(label("请核对题目和你的作答。确认后只发送当前题图与相关问题。", textSize), top = 8)
+            else body.put(label("请先核对题图和作答。确认后会发送当前题图、本次问题和本题最近的问答（最多 ${TabletQuestion.MAX_TURNS} 轮）。追问不会升级提示。", textSize), top = 8)
             val text = if (host.sample) Lesson.hints[level] else
                 prefs.getString("photo.hint.$level", null) ?: "先标出最没有把握的那一步。"
             tip(if (host.sample || level == 0) Lesson.hintTitles[level] else listOf("", "一级提示", "二级提示", "三级提示")[level], text)

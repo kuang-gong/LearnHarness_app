@@ -8,6 +8,8 @@ import com.kkgosu.reasoned.api.chatGptPayload
 import com.kkgosu.reasoned.controllers.ProbeRehearsal
 import com.kkgosu.reasoned.controllers.StudyProbe
 import com.kkgosu.reasoned.controllers.TabletQuestion
+import com.kkgosu.reasoned.fragments.tablet.Screen
+import com.kkgosu.reasoned.fragments.tablet.sendSummary
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,6 +20,17 @@ class TabletQuestionTest {
     private val page = StudyProbe.Input(StudyProbe.Task.PAGE, 2, "0974", "data:image/jpeg;base64,/9j/2Q==")
     private val photo = StudyProbe.Input(StudyProbe.Task.HINT, 1, "0214", page.imageUrl)
     private val chat = TabletQuestion("为什么？", emptyList(), null, -1)
+
+    @Test fun confirmationDescribesOnlyTheMaterialAndHistoryActuallySent() {
+        assertEquals("将发送本次问题。", chat.sendSummary(Screen.HOME))
+        assertEquals("将发送本次问题和当前页图片。", chat.copy(image = page).sendSummary(Screen.BOOK))
+        assertEquals("将发送本次问题和当前示例文字。", chat.sendSummary(Screen.PHOTO))
+        val turns = listOf("第一问" to "答一", "第二问" to "答二")
+        assertEquals("将发送本次问题、当前题图和本题最近 2 轮问答。",
+            chat.copy(image = photo, history = turns).sendSummary(Screen.PHOTO))
+        assertEquals("将发送本次问题和本次对话最近 1 轮问答。",
+            chat.copy(history = turns.take(1)).sendSummary(Screen.TALK))
+    }
 
     private fun fixture(text: String, deltaText: String = text, modify: (JSONObject) -> Unit = {}) =
         ModelProvider { _, delta ->

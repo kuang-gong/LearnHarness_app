@@ -1,5 +1,6 @@
 package com.kkgosu.reasoned.fragments
 
+import com.kkgosu.reasoned.ui.text.researchLimits
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -77,9 +78,7 @@ class ResearchSourcesFragment : ToolbarFragment(R.layout.fragment_shell) {
                         text(source.text, R.style.TextAppearance_Harness_Prose)
                     }
                     if (report.limitations.isNotEmpty()) text(
-                        "Limitations: " + report.limitations.joinToString(
-                            ", "
-                        ), R.style.TextAppearance_Harness_Meta
+                        root.context.researchLimits(report.limitations), R.style.TextAppearance_Harness_Meta
                     )
                 }
             }

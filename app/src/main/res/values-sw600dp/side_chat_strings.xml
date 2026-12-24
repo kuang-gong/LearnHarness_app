@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="side_title">针对这段提问</string>
+    <string name="side_you">你</string>
+    <string name="side_helper">助教</string>
+    <string name="side_clarify">针对这段提问</string>
+    <string name="side_quote">引用的讲解</string>
+    <string name="side_hint">针对这段内容提问…</string>
+    <string name="side_notice">使用模型 %1$s，服务为 %2$s。每次发送都可能消耗词元。下次继续课程时，本次新增的问答会一并发给授课模型。</string>
+    <string name="side_offline">这段示例问答可离线查看，无需账号或密钥，不调用模型，也不产生费用。</string>
+    <string name="side_busy">请等待当前回复完成，或先停止生成。</string>
+    <string name="side_limit">本段问答的字数或轮数已达上限，历史记录已保留。</string>
+    <string name="side_source_changed">原讲解已更改或无法查看。请从当前课程的讲解中重新提问。</string>
+    <string name="side_unavailable">暂时无法针对这段内容提问，请检查课程所用的模型和连接。</string>
+    <string name="side_incomplete">回复未完成，本次内容未提交到课程。你可以继续提问或手动重试。</string>
+    <string name="side_retry">重试</string>
+    <string name="side_transfer_notice">分段问答的记录、草稿和助教用量仅保留在本机。已写入课程的问答会随课程一同传输。</string>
+    <string name="side_usage_unknown">服务方未提供词元用量。</string>
+    <string name="side_usage">助教用量为输入 %1$d 个词元，输出 %2$d 个词元。</string>
+</resources>

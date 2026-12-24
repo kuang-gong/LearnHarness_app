@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="probe_home">学习验证</string>
+    <string name="probe_general">新建课程</string>
+    <string name="probe_empty">还没有知识点\n\n进入课程，在菜单中选择「更新知识图谱」。\n平板新对话不会自动添加到图谱。</string>
+    <string name="probe_hint">拍题提示 · 一级提示</string>
+    <string name="probe_album">从相册选择</string>
+    <string name="probe_sample">恢复示例</string>
+    <string name="probe_run_hint">离线演示一级提示</string>
+    <string name="probe_local_note">用内置示例模拟两种连接。无需密钥，结果为预设内容。</string>
+    <string name="probe_live_title">联网验证</string>
+    <string name="probe_no_picker">未找到文件选择器，请使用内置示例。</string>
+    <string name="probe_answer_hint">一级提示 · 只看这一步</string>
+    <string name="probe_choose_hint">给出一级提示 · 图文和工具</string>
+    <string name="probe_setup_intro">可验证两种连接。选择 ChatGPT 订阅并授权，或保存自定义 API 地址并按需填写密钥。选好模型后返回「学习验证」。</string>
+</resources>

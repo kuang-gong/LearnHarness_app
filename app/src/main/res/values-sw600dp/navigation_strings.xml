@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_back">返回</string>
+    <string name="navigation_open">打开导航菜单</string>
+    <string name="navigation_graph">知识图谱</string>
+    <string name="navigation_sessions">最近课程</string>
+    <string name="navigation_empty">还没有课程。</string>
+    <string name="navigation_loading">正在加载课程…</string>
+    <string name="session_rename">重命名课程</string>
+    <string name="session_delete">删除课程</string>
+    <string name="session_name">课程名称</string>
+    <string name="session_name_invalid">请输入不含换行符和控制字符的名称。</string>
+    <string name="session_delete_notice">删除「%1$s」和全部历史记录？删除后无法恢复。此课程正在进行的任务会停止。图谱会保留已提取的知识点和分组名称，但会移除指向此课程和原始消息的链接。</string>
+    <string name="session_action_failed">未能更新课程。</string>
+    <string name="new_session">新建课程</string>
+    <string name="new_session_intro">你想学什么？</string>
+    <string name="new_session_local">学习目标和上下文将发送至 %1$s。服务方可能收取费用，更新图谱、生成插图和自动生成摘要还可能产生额外费用。</string>
+    <string name="new_session_plan">学习目标和上下文将发送至 %1$s。更新图谱、生成插图和自动生成摘要也会消耗订阅额度或点数。</string>
+    <string name="new_session_account">%1$s（%2$s）</string>
+    <string name="new_session_research_notice">联网检索会将公开网页摘录发送给当前模型。Brave 会收到搜索词并单独计费。未设置 Brave 密钥时，只能读取已知链接。</string>
+    <string name="new_session_configure">请先配置连接并选择模型，再开始学习。</string>
+    <string name="new_session_model_required">请先为当前连接选择模型，再开始学习。</string>
+    <string name="new_session_change">设置连接</string>
+    <string name="settings_title">设置</string>
+    <string name="settings_providers_summary">ChatGPT 订阅或 API 连接、模型、用量和 Brave 搜索</string>
+    <string name="settings_learning">学习偏好</string>
+    <string name="settings_learning_summary">语言、学习节奏和讲解方式</string>
+    <string name="settings_about">关于与隐私</string>
+    <string name="settings_about_summary">应用信息和数据使用说明</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="settings_save">保存偏好</string>
+    <string name="settings_preferences_note">仅对新建课程生效，已有课程的偏好保持不变。</string>
+    <string name="provider_account_connected">已授权</string>
+    <string name="provider_docs">获取 API 密钥</string>
+    <string name="provider_custom_saved">地址已保存，原有课程的连接保持不变。</string>
+    <string name="provider_custom_invalid">请使用 HTTPS。只有 localhost、127.0.0.1 或 10.0.2.2 可使用 HTTP。地址不能包含空格、查询参数或片段标识。</string>
+    <string name="settings_about_body">StudySteps 是基于 Reasoned 1.4.3 和 LearnHarness 独立开发的 Android 测试版，未经 LearnHarness 或 OpenAI 官方发布。平板中文界面更新于 2026 年 12 月 25 日，采用 AGPL-3.0-only 许可。请从项目维护者处获取更新并手动安装。第三方组件保留各自的许可。</string>
+    <string name="settings_privacy_heading">本机数据</string>
+    <string name="settings_privacy_body">课程和学习偏好保存在本机的应用专用空间中。登录凭据使用 Android 密钥库加密，不纳入备份。\n\n<b>模型服务方会收到什么</b>\n每轮问答开始时，应用会将学习目标、回答、偏好和课程上下文直接发送给你选择的服务方。默认服务方为 OpenAI。你也可以保存其他服务方的 API 密钥后选择该服务，或配置自定义 API。自定义服务由你或第三方运营，可能独立保留数据。\n\n<b>计费和重试</b>\n使用 API 密钥的请求按 API 计费，ChatGPT 请求会消耗所选订阅的额度或点数。应用不会自动切换计费方式。对话较长时，应用会使用同一模型和连接额外请求一次，自动生成早期对话摘要，完整记录仍保留在本机。如果提问或学习计划的工具调用无效，应用最多额外尝试两次来纠正。权限、回放、服务方或网络传输错误不会自动重试。\n\n<b>数据保留</b>\n如果服务方支持，应用会请求关闭回复存储。服务方仍可能根据各自的政策保留数据。生成回复时请将课程保持在前台。\n\n<b>插图和图表</b>\n生成 SVG 插图时，应用会使用同一模型和计费方式，单独进行次数有限的绘制、渲染和图像复核。绘图要求和本机渲染的 PNG 图片会发送给该服务方。模型复核的结果未经独立验证。已保存的图表可离线打开，不会重新生成。\n\n<b>知识图谱</b>\n图谱保存从讲解中提取的知识点、推理过程和来源消息链接，不评估掌握程度。手动更新会使用所选模型和计费方式发起额外请求。应用离开前台时，处理会停止。独立的示例图谱仅供演示。\n\n<b>练习</b>\n模型预先确定的解法、你的作答和模型评判保存在本机。这些记录不能证明你已掌握相关知识。\n\n<b>联网检索</b>\n每门课程需单独授权。授权后，检索助手会将可独立理解的问题和公开网页摘录发送给所选模型。Brave 会收到搜索词，使用独立的密钥并单独计费。没有该密钥时只能读取已知的公开链接。访问的网站会收到本机请求，但不会收到应用账号的 Cookie。检索报告、已读网址、读取日期和限长摘录保存在课程中。网页内容无法授予工具使用权或其他权限。联网检索不读取 PDF，不在后台浏览网页，也不访问私有网络。</string>
+    <string name="settings_reference">在 GitHub 上查看 LearnHarness</string>
+</resources>

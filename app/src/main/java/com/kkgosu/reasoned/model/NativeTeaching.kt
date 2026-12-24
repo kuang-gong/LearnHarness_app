@@ -52,9 +52,9 @@ internal object NativeTeaching {
         var phase = "probe"
         val probeCalls = mutableSetOf<String>()
         var assessment: ProbeAssessment? = null
-        fun row(message: JSONObject, index: Int, text: String, role: Role): Long {
+        fun row(message: JSONObject, index: Int, text: String, role: Role, tabletText: String? = null): Long {
             val id = session.nativeDisplayIds.getValue(NativeChat.Part(message.getString("id"), index))
-            items += TextDisplayItem(id, text, role)
+            items += TextDisplayItem(id, text, role, tabletText)
             if (role == Role.PROSE) prose += id
             return id
         }
@@ -74,13 +74,13 @@ internal object NativeTeaching {
                         problems[problems.lastIndex] = active.copy(attempts = active.attempts + text)
                         row(message, -1, text, Role.LEARNER)
                     }
-                    "practice-next" -> { if (!practice) unavailable(); row(message, -1, "Next problem", Role.LEARNER) }
+                    "practice-next" -> { if (!practice) unavailable(); row(message, -1, "Next problem", Role.LEARNER, "下一题") }
                     "problem-dismissed" -> {
                         if (!practice) unavailable()
                         val active = problems.lastOrNull()?.takeIf { it.outcome.isEmpty() } ?: unavailable()
                         if (active.id != message.getJSONObject("details").getString("problemCallId")) unavailable()
                         problems[problems.lastIndex] = active.copy(outcome = "dismissed", retest = true)
-                        row(message, -1, "Problem dismissed without revealing the solution.", Role.LEARNER)
+                        row(message, -1, "Problem dismissed without revealing the solution.", Role.LEARNER, "已跳过本题，未显示解答。")
                     }
                     else -> unavailable()
                 }
@@ -96,7 +96,8 @@ internal object NativeTeaching {
                     val failed = message.optString("stopReason") in setOf("error", "aborted")
                     when (block.getString("type")) {
                         "text" -> row(message, i, if (failed) "Interrupted response (not completed):\n\n" + block.getString("text") else block.getString("text"),
-                            if (failed) Role.THINKING else Role.PROSE)
+                            if (failed) Role.THINKING else Role.PROSE,
+                            if (failed) "回复已中断，以下内容不完整。\n\n" + block.getString("text") else null)
                         "thinking" -> if (!failed && !practice && message.getString("id") != pendingOwner && message.getString("id") !in dismissedOwners && block.optString("thinking").isNotBlank())
                             row(message, i, block.getString("thinking"), Role.THINKING)
                         "toolCall" -> {
@@ -125,7 +126,8 @@ internal object NativeTeaching {
                                         if (previous.outcome.isNotEmpty()) unavailable()
                                         val concluded = NativePractice.conclude(previous, args)
                                         problems[problems.lastIndex] = concluded
-                                        row(message, i, "Model judgment, not mastery evidence.\n\n${concluded.verdict}\n\nCommitted solution\n\n${concluded.solution}", Role.PRACTICE)
+                                        row(message, i, "Model judgment, not mastery evidence.\n\n${concluded.verdict}\n\nCommitted solution\n\n${concluded.solution}", Role.PRACTICE,
+                                        "模型评估结果不代表已掌握。\n\n${concluded.verdict}\n\n模型预先给出的解答\n\n${concluded.solution}")
                                     }
                                 }
                             }

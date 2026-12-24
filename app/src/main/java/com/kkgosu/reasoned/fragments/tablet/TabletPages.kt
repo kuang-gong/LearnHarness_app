@@ -15,21 +15,22 @@ internal class Recent(val title: String, val icon: Int, val detail: String, val 
 internal fun TabletFragment.recent(): List<Recent> {
     val results = mutableListOf<Recent>()
     fun question(id: String, title: String) {
-        results += Recent(title, R.drawable.pad_ic_chat, "") { go(TALK, id) }
+        val label = if (id.startsWith("example.")) "示例 · $title" else title
+        results += Recent(label, R.drawable.pad_ic_chat, "") { go(TALK, id) }
     }
     val saved = book.recent()
     for (id in saved.filter { it.startsWith("chat.") || it.startsWith("example.") }) {
         book.load(id).turns.firstOrNull()?.let { question(id, it.first) }
     }
     val pdf = book.file(Task.PAGE) != null
-    results += Recent(if (pdf) "我的教材" else "斜面受力分析", R.drawable.pad_ic_file,
-        (if (pdf) "本地 PDF" else "物理讲义") + " · 第 ${if (pdf) book.page else book.samplePage} 页") { go(BOOK) }
+    results += Recent(if (pdf) "我的教材" else "示例 · 斜面受力分析", R.drawable.pad_ic_file,
+        (if (pdf) "本机 PDF" else "物理讲义") + " · 第 ${if (pdf) book.page else book.samplePage} 页") { go(BOOK) }
     val photo = book.file(Task.HINT) != null
     val level = if (photo) book.level else book.sampleLevel
-    results += Recent(if (photo) "我的题图" else "分力的正负号",
-        R.drawable.pad_ic_camera, if (level > 0) "拍题提示 · 已看第 $level 级提示" else "拍题提示 · 尚未查看提示") { go(PHOTO) }
+    results += Recent(if (photo) "我的题图" else "示例 · 分力的正负号",
+        R.drawable.pad_ic_camera, if (level > 0) "拍题提示 · 当前第 $level 级" else "拍题提示 · 未展开") { go(PHOTO) }
     Lesson.examples.forEachIndexed { index, pair ->
-        if ("example.$index" !in saved) results += Recent(pair.first, R.drawable.pad_ic_chat, "离线示例") { example(index) }
+        if ("example.$index" !in saved) results += Recent("示例 · ${pair.first}", R.drawable.pad_ic_chat, "离线讲解") { example(index) }
     }
     return results
 }
@@ -45,18 +46,18 @@ internal fun TabletViews.history(body: LinearLayout) = with(body) {
 internal fun TabletViews.conversation(body: LinearLayout) = with(body) {
     if (screen == CHAT) {
         put(label("想问点什么？", 30, true), top = 23)
-        put(label("先选一个示例问题，看看讲解。", 16, color = muted), top = 12)
+        put(label("输入自己的问题，或选择下方示例查看离线讲解。", 16, color = muted), top = 12)
         space(18)
         Lesson.examples.forEachIndexed { index, item ->
             if (index > 0) divider()
             put(entry(item.first, R.drawable.pad_ic_chat) { host.example(index) })
         }
-        if (host.target == null) put(button("连接模型后自由提问", false, R.drawable.pad_ic_right) {
+        if (host.target == null) put(button("配置模型后提问", false, R.drawable.pad_ic_right) {
             host.go(CONNECT)
         }, WRAP, top = 20)
     } else {
         val demo = host.thread.turns.firstOrNull() in Lesson.examples
-        if (demo) put(label("离线讲解示例", 15, true, leaf))
+        if (demo) put(label("首轮为离线示例，追问需联网", 15, true, leaf))
         transcript(body)
         put(row().apply {
             if (demo) {
@@ -80,16 +81,17 @@ private fun TabletViews.panels(body: LinearLayout, a: LinearLayout.() -> Unit, b
 internal fun TabletViews.settings(body: LinearLayout) {
     panels(body, {
         group("常用设置") {
-            put(entry("连接与模型", R.drawable.pad_ic_plug, host.target?.model ?: "未连接") { host.go(CONNECT) })
+            put(entry("连接与模型", R.drawable.pad_ic_plug, host.target?.model ?: "未配置") { host.go(CONNECT) })
             divider()
-            put(entry("学习偏好", R.drawable.pad_ic_sliders, "提示方式与字号") {
-                host.confirm("学习偏好", "拍题时逐级显示提示。教材、讲解和提示正文使用同一字号。",
+            put(entry("学习偏好", R.drawable.pad_ic_sliders, "分级提示说明与阅读字号") {
+                host.confirm("学习偏好", "拍题时每次只推进一级提示，追问不会升级。教材、讲解和提示正文使用同一字号。",
                     if (textSize > 17) "切换到标准字号" else "切换到较大字号") { host.toggleText() }
             })
             divider()
             put(entry("关于与隐私", R.drawable.pad_ic_shield) {
                 host.note("StudySteps · ${com.kkgosu.reasoned.BuildConfig.VERSION_NAME}",
-                    "教材、题图、草稿和对话保存在本机应用私有目录。仅在确认后向所选模型发送对应内容。每次保留最近一份教材和一张题图，替换会清除该材料的问答。\n\n平板学习记录与原有课程分开。建议定期清理不再使用的资料。")
+                    "这台平板只保留最近导入的一份教材和一张题图。替换材料会清除旧材料的问答和草稿。平板学习记录与原有课程分开保存。\n\n" +
+                        "在平板学习页，确认后才会向所选服务发送本次问题和相关问答。涉及个人材料时，只附当前页图片或当前题图，不发送整本 PDF。")
             })
         }
     }, {
@@ -103,28 +105,28 @@ internal fun TabletViews.settings(body: LinearLayout) {
         }
     })
     body.space(24)
-    body.put(entry("学习验证", R.drawable.pad_ic_bulb, "打开原有 M0 连接和图像检查工具") { host.openLegacy(false) })
-    body.put(entry("清除平板学习记录", R.drawable.pad_ic_close, "清除本机平板材料、问答与草稿") { host.clear() })
+    body.put(entry("学习验证", R.drawable.pad_ic_bulb, "测试模型连接、读图和讲解") { host.openLegacy(false) })
+    body.put(entry("清除平板学习记录", R.drawable.pad_ic_close, "删除导入的教材、题图、平板问答和草稿") { host.clear() })
 }
 
 internal fun TabletViews.connection(body: LinearLayout) {
     val current = host.target
     panels(body, {
         group("ChatGPT 订阅") {
-            put(label(if (current?.plan == true) "当前使用 · ${current.model}" else
+            put(label(if (current?.plan == true) "已配置 · ${current.model}" else
                 "在浏览器中授权，返回后选择模型并确认使用。", 16, color = muted))
             put(button(if (current?.plan == true) "管理订阅连接" else "连接订阅", true, R.drawable.pad_ic_plug) {
                 host.setup("plan")
             }, top = 20)
         }
     }, {
-        group("API 密钥") {
-            put(label(if (current?.plan == false) "当前使用 · ${current.model}" else
-                "使用自己的模型服务，单独配置地址、模型和密钥。", 16, color = muted))
-            put(button("配置接口", false, R.drawable.pad_ic_key) { host.setup("api") }, top = 20)
+        group("自定义 API") {
+            put(label(if (current?.plan == false) "已配置 · ${current.model}" else
+                "填写服务地址，按需设置密钥，再选择模型。", 16, color = muted))
+            put(button("配置 API", false, R.drawable.pad_ic_key) { host.setup("api") }, top = 20)
         }
     })
-    body.put(label("订阅额度和 API 费用分别计算。连接后请返回原页面确认发送。", 15, color = muted), top = 23)
+    body.put(label("订阅额度和 API 费用分别计算，不会自动切换。配置完成后，请返回原页面确认发送。", 15, color = muted), top = 23)
 }
 
 internal fun TabletViews.graph(body: LinearLayout) = with(body) {
@@ -169,5 +171,5 @@ internal fun TabletViews.graph(body: LinearLayout) = with(body) {
         grow(button("练习分力", true) { host.go(PHOTO, demo = true) })
         })
     }
-    put(entry("我的知识图谱", R.drawable.pad_ic_graph, "查看原有课程和知识记录") { host.openLegacy(true) }, top = 18)
+    put(entry("我的知识图谱", R.drawable.pad_ic_graph, "查看已有课程中的知识点") { host.openLegacy(true) }, top = 18)
 }

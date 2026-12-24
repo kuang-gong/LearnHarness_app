@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_transfer">课程传输</string>
+    <string name="settings_transfer_summary">导入和导出课程</string>
+    <string name="transfer_files_title">文件</string>
+    <string name="transfer_import_formats">ZIP 文件可包含课程与图谱，JSON 文件可包含一门课程。</string>
+    <string name="transfer_export_contents">将课程和知识图谱导出为 ZIP 文件</string>
+    <string name="transfer_export_title">导出课程</string>
+    <string name="transfer_notice">导出内容包含私人学习记录和隐藏答案，不含源文件，部分关联内容可能缺失。导入的课程将使用本机的模型设置。</string>
+    <string name="transfer_export">导出</string>
+    <string name="transfer_export_select">选择课程（最多 100 门）</string>
+    <string name="transfer_export_empty">没有可导出的课程。</string>
+    <string name="transfer_export_cancelled">已取消导出。</string>
+    <string name="transfer_zip_failed">无法导出。请先停止生成回复和提取知识点，选择不超过 100 门可用课程后重试。所选课程的图谱数据须相互兼容。</string>
+    <string name="transfer_choose">导入课程</string>
+    <string name="transfer_loading">正在检查课程…</string>
+    <string name="transfer_keep_local">保留本机版本</string>
+    <string name="transfer_use_incoming">使用导入版本</string>
+    <string name="transfer_conflict_notice">请选择要使用的版本。接收设备会保留两个原始版本。</string>
+    <string name="transfer_install">导入</string>
+    <string name="transfer_blocked">暂时无法传输课程，原因如下\n%1$s</string>
+    <string name="transfer_failed">导入失败。文件格式可能不受支持，或本机课程已发生变化。本次未导入任何内容。</string>
+    <string name="transfer_installed">已新增或更新 %1$d 门课程，内容相同的课程已跳过。</string>
+    <string name="transfer_open">打开课程</string>
+    <string name="transfer_export_saved">导出文件已保存。</string>
+    <string name="transfer_export_failed">无法保存导出文件。目标位置可能留有不完整的文件。</string>
+    <string name="transfer_continue">继续</string>
+</resources>

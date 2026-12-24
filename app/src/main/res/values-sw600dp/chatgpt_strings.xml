@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chatgpt_retry">重新授权</string>
+    <string name="chatgpt_reset_warning">确定清除本机所有 ChatGPT 登录记录吗？课程会保留，但这些连接将无法再生成回复。此操作不会撤销远程授权，请在 ChatGPT 设置中断开应用连接。再次登录会创建新的注册记录。</string>
+    <string name="chatgpt_models">选择模型</string>
+    <string name="chatgpt_models_loading">正在加载模型…</string>
+    <string name="chatgpt_models_failed">模型列表加载失败，请检查网络后刷新。</string>
+    <string name="chatgpt_error_expired">ChatGPT 授权已过期或已撤销。请在「连接与模型」中重新登录。</string>
+    <string name="chatgpt_connected">%1$s（已授权）</string>
+    <string name="chatgpt_revocation_unconfirmed">已清除本机登录记录，无法确认远程授权是否撤销。请点「查看用量」，在 ChatGPT 设置中断开应用连接。</string>
+    <string name="chatgpt_welcome_title">正在使用 ChatGPT 订阅</string>
+    <string name="chatgpt_welcome">符合条件的请求会消耗 ChatGPT 订阅额度或点数。点「查看用量」可查看访问权限和额度限制。只有你主动切换到 API，才会使用 API 计费。</string>
+    <string name="chatgpt_got_it">知道了</string>
+    <string name="chatgpt_error_limit">ChatGPT 额度已用完，可点「查看用量」。未切换到 API 计费。</string>
+    <string name="chatgpt_error_eligibility">当前账号或工作区策略不允许使用 ChatGPT 订阅。重复登录无法解除此限制。</string>
+    <string name="chatgpt_error_unavailable">ChatGPT 订阅暂时不可用，请稍后再试。已保留当前连接，未切换到 API 计费。</string>
+    <string name="chatgpt_error_unsupported">ChatGPT 订阅不支持此请求。请先更新应用，不要重复发送。</string>
+    <string name="chatgpt_error_permission">未获得有效的 ChatGPT 订阅权限。请在「连接与模型」中重新授权。</string>
+    <string name="chatgpt_error_sign_in">ChatGPT 登录已失效。请在「连接与模型」中重新登录。</string>
+    <string name="chatgpt_error_timeout">本次授权已超时。请点「重新授权」，只使用新打开的页面。若 127.0.0.1 仍然超时，请检查浏览器或 VPN 是否允许本机连接。</string>
+    <string name="chatgpt_error_response_limit">ChatGPT 回复超出应用可接收的大小。此次错误与订阅额度无关，已保留连接。请检查应用更新。</string>
+</resources>

@@ -173,7 +173,7 @@ class ChatGptRetryJourneyTest {
 
                 val tablet = app.resources.configuration.smallestScreenWidthDp >= 600
                 if (tablet) {
-                    ui.tabletAction("未连接")
+                    ui.tabletAction("未配置")
                     ui.tabletAction("连接订阅")
                     ui.await("Subscription setup must wait for consent") { available(R.id.runtime_chatgpt_sign_in) }
                     assertTrue(attempts.isEmpty() && before == prefs.all)
@@ -190,7 +190,7 @@ class ChatGptRetryJourneyTest {
                     } else {
                         ui.click(R.id.runtime_provider)
                         choose(R.string.chatgpt_use_plan)
-                        choose(android.R.string.ok)
+                        choose(R.string.dialog_ok)
                     }
                 }
                 selectPlan()

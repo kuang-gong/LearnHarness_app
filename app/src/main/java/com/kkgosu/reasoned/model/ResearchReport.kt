@@ -15,7 +15,10 @@ internal data class ResearchReport(
         .put("sources", JSONArray(sources.map { it.json() }))
         .put("limitations", JSONArray(limitations))
 
-    fun transcript() = brief + "\n\nSources actually read (not independent verification):\n" +
+    fun transcript(
+        heading: String = "Sources actually read (not independent verification):",
+        limits: String = "Limitations: " + limitations.joinToString(", ")
+    ) = brief + "\n\n$heading\n" +
             sources.joinToString("\n") {
                 "- [${
                     it.title.replace(
@@ -24,7 +27,7 @@ internal data class ResearchReport(
                     )
                 }](${it.url})"
             } +
-            if (limitations.isEmpty()) "" else "\n\nLimitations: " + limitations.joinToString(", ")
+            if (limitations.isEmpty()) "" else "\n\n$limits"
 
     companion object {
         fun parse(json: JSONObject) = ResearchReport(

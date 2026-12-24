@@ -1,6 +1,10 @@
 package com.kkgosu.reasoned
 
 import android.app.AlertDialog
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import android.view.WindowManager
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -36,6 +40,18 @@ class MainActivity : FragmentStackActivity() {
     private var drawerLoad: Job? = null
     private var sessionDialog: AlertDialog? = null
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // Preserve the tablet resource qualifier in a narrow split, including shared pages
+        // and their dialogs. The real window width still controls the responsive layout.
+        if (Build.VERSION.SDK_INT >= 30 && base.resources.configuration.smallestScreenWidthDp < 600) {
+            val bounds = base.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+            if (minOf(bounds.width(), bounds.height()) >= 600 * base.resources.displayMetrics.density) {
+                applyOverrideConfiguration(Configuration().apply { smallestScreenWidthDp = 600 })
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // AppKit may restore fragments inside super.onCreate; their state owner must exist first.
         if (BuildConfig.DEBUG) savedInstanceState?.getBundle("mockLesson")?.let {
@@ -67,16 +83,8 @@ class MainActivity : FragmentStackActivity() {
             }
         })
         if (savedInstanceState == null) {
-            showFragmentClearingBackStack(if (useTablet()) TabletFragment() else HomeFragment())
+            showFragmentClearingBackStack(if (resources.configuration.smallestScreenWidthDp >= 600) TabletFragment() else HomeFragment())
         }
-    }
-
-    // Size the workspace to the current window, but keep the tablet entry point in split screen.
-    private fun useTablet(): Boolean {
-        if (resources.configuration.smallestScreenWidthDp >= 600) return true
-        if (android.os.Build.VERSION.SDK_INT < 30 || !isInMultiWindowMode) return false
-        val display = windowManager.maximumWindowMetrics.bounds
-        return minOf(display.width(), display.height()) >= 600 * resources.displayMetrics.density
     }
 
     fun tabletChrome(background: Int?) {
@@ -161,8 +169,8 @@ class MainActivity : FragmentStackActivity() {
         input.setText(title)
         input.setSelection(input.length())
         val dialog = AlertDialog.Builder(this).setTitle(R.string.session_rename)
-            .setView(body).setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null).create()
+            .setView(body).setPositiveButton(R.string.dialog_ok, null)
+            .setNegativeButton(R.string.dialog_cancel, null).create()
         dialog.setOnShowListener {
             input.requestFocus()
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -188,7 +196,7 @@ class MainActivity : FragmentStackActivity() {
         val dialog = AlertDialog.Builder(this).setTitle(R.string.session_delete)
             .setMessage(getString(R.string.session_delete_notice, title))
             .setPositiveButton(R.string.session_delete, null)
-            .setNegativeButton(android.R.string.cancel, null).create()
+            .setNegativeButton(R.string.dialog_cancel, null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 updateSessions(dialog) {
