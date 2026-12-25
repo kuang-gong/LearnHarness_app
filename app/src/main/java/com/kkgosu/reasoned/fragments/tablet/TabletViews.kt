@@ -179,6 +179,10 @@ internal class TabletViews(val host: TabletFragment, val windowDp: Int, val heig
         plus = icon(R.drawable.pad_ic_plus, "添加材料", soft) { host.attach(plus) }
         plus.isEnabled = !busy
         bar.put(plus, dp(48), dp(48)); bar.grow(input); bar.put(send, dp(48), dp(48))
+        if (screen == Screen.BOOK && (host.selection != null || host.textOnly)) return column().apply {
+            put(attachmentStrip())
+            put(bar)
+        }
         return bar
     }
 

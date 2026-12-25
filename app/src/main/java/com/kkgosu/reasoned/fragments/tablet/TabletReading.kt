@@ -1,113 +1,174 @@
 package com.kkgosu.reasoned.fragments.tablet
 
+import android.graphics.RectF
+import android.os.Build
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT as MATCH
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT as WRAP
+import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import com.kkgosu.reasoned.R
-import com.kkgosu.reasoned.controllers.TabletQuestion
 import com.kkgosu.reasoned.fragments.tablet.Screen.*
+import kotlin.math.roundToInt
+
+private fun View.editingWithKeyboard() = findFocus() is EditText &&
+    (Build.VERSION.SDK_INT < 30 || rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true)
+
+internal fun TabletFragment.startSelection() {
+    if (screen != BOOK || preview == null || loading || sending) return
+    selectingBox = selection?.let { RectF(it) }
+    selecting = true
+    showAnswer(false)
+}
 
 internal fun TabletViews.workspace(): View {
     val pdf = screen == BOOK
-    val result = column().apply { inset(pad, 8) }
-    when {
-        host.focus -> result.grow(material(pdf))
-        narrow -> {
-            result.put(row().apply {
-                grow(button(if (pdf) "教材" else "题目", !host.answer) { host.showAnswer(false) })
-                space(10)
-                grow(button(if (pdf) "讲解" else "提示", host.answer) { host.showAnswer(true) })
-            })
-            result.space(10)
-            result.grow(if (host.answer) assistant(pdf) else material(pdf))
+    val paper = material(pdf)
+    if (host.focus || (host.selecting && !wide)) {
+        return column().apply { inset(pad, 8); grow(paper) }
+    }
+
+    // Keep both panes alive when the keyboard resizes a portrait window. Rebuilding the
+    // editor here would lose Chinese composition and the active cursor position.
+    val answer = if (host.selecting) selectionGuide() else assistant(pdf)
+    val tabs = row().apply {
+        grow(button(if (pdf) "教材" else "题目", !host.answer) {
+            host.showAnswer(false)
+        }.apply { isSelected = !host.answer })
+        space(10)
+        grow(button(if (pdf) "讲解" else "提示", host.answer) {
+            host.showAnswer(true)
+        }.apply { isSelected = host.answer })
+    }
+    val gap = View(ctx)
+    val panes = if (wide) row().apply {
+        put(paper, 0, MATCH, .6f)
+        space(12)
+        put(View(ctx).apply { setBackgroundColor(line) }, dp(1), MATCH)
+        space(12)
+        put(answer, 0, MATCH, .4f)
+    } else column().apply {
+        grow(paper, 1.06f)
+        put(gap, MATCH, dp(10))
+        grow(answer)
+    }
+    return object : LinearLayout(ctx) {
+        init {
+            orientation = VERTICAL
+            inset(pad, 8)
+            put(tabs)
+            grow(panes)
         }
-        wide -> result.grow(row().apply {
-            put(material(pdf), 0, MATCH, .6f)
-            space(24)
-            put(assistant(pdf), 0, MATCH, .4f)
-        })
-        else -> {
-            // The two independent scroll regions keep the answer and input reachable with the IME open.
-            result.grow(material(pdf), 1.06f)
-            result.space(10)
-            result.grow(assistant(pdf))
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val compact = !wide && MeasureSpec.getSize(heightMeasureSpec) < dp(520)
+            val typing = answer.editingWithKeyboard()
+            val single = narrow || compact
+            val showAnswer = host.answer || (compact && typing)
+            tabs.visibility = if (single && !(compact && typing)) VISIBLE else GONE
+            paper.visibility = if (single && showAnswer) GONE else VISIBLE
+            answer.visibility = if (single && !showAnswer) GONE else VISIBLE
+            gap.visibility = if (single) GONE else VISIBLE
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }
-    result.space(9)
-    return result
 }
 
+private fun TabletViews.selectionGuide() = column().apply {
+    put(label("框选提问", 20, true))
+    put(label("用手指或手写笔在教材上拖出一个框。拖动四角调整范围，双指可缩放。", textSize), top = 18)
+    put(label("点「加入提问」只会更新草稿。确认发送时仅附选中区域，不发送整页和历史问答。", textSize, color = muted), top = 14)
+    if (host.thread.draft.isNotBlank()) {
+        put(label("当前问题", 15, true, leaf), top = 24)
+        put(label(host.thread.draft, textSize).apply { setTextIsSelectable(true) }, top = 10)
+    }
+}.let { scrolling(it) }
+
+private val TabletViews.pageKey: String
+    get() = if (screen == BOOK) "book.${host.pageNumber}" else "photo.current"
+
 private fun TabletViews.material(pdf: Boolean) = column().apply {
-    val paper = column().apply {
-        inset(if (narrow) 15 else 24, if (wide) 24 else 15)
-        background = shape(surface, 18, line)
-        if (host.loading) {
-            put(label("正在本机准备预览…", 16, color = muted))
-        } else if (host.sample) {
-            val index = if (pdf) host.pageNumber - 1 else 2
-            put(row().apply {
-                grow(label(if (pdf) "高中物理 · 示例" else "练习题 · 示例", 15, true, leaf))
-                put(label(if (pdf) "第 3 章　相互作用" else "题目与解答", 14, color = muted), WRAP)
-            })
-            space(12); divider(); space(18)
-            put(label(Lesson.titles[index], if (narrow) 23 else 28, true))
-            put(label(Lesson.material[index], textSize + 1).apply { setLineSpacing(0f, 1.35f) }, top = 14)
-            val figure = art(if (index == 1) R.drawable.pad_art_axis else R.drawable.pad_art_slope)
-            figure.contentDescription = if (index == 1) "斜面上的滑块，蓝色箭头沿斜面向下，表示 x 轴正方向。"
-                else "斜面上的滑块，重力竖直向下，支持力垂直于斜面。"
-            figure.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            put(figure, MATCH, dp(when {
-                narrow -> 183
-                host.focus -> 290
-                wide -> 230
-                else -> 168
-            }), 1f, 14)
-            if (pdf) put(label(if (index == 0) "图 1　滑块的受力示意图" else "图 2　建立沿斜面方向的坐标轴",
-                14, color = muted).apply { gravity = Gravity.CENTER }, top = 10)
-            else put(label(Lesson.ATTEMPT, textSize + 2, color = tone("#305989","#A9CFFF")), top = 15)
-        } else {
-            val preview = host.preview
-            if (preview == null) {
+    val preview = host.preview
+    if (host.loading || preview == null) {
+        grow(scrolling(column().apply {
+            inset(16, 14)
+            if (host.loading) put(label("正在本机准备预览…", 16, color = muted))
+            else {
                 put(label("无法打开上次的材料，请重新选择。", 17))
                 put(button(if (pdf) "打开 PDF" else "从相册选择") { host.pick(pdf) }, top = 16)
-            } else {
-                put(label(if (pdf) "我的教材 · 第 ${host.pageNumber} 页" else "我的题图", 15, true, leaf))
-                put(android.widget.ImageView(ctx).apply {
-                    setImageBitmap(preview.bitmap)
-                    adjustViewBounds = true
-                    setBackgroundColor(android.graphics.Color.WHITE)
-                }.action("放大当前材料") { host.zoom() }, MATCH, WRAP, 1f, 10)
             }
-        }
+        }))
+        return@apply
     }
-    grow(scrolling(paper))
-    space(6)
-    val nav = row()
-    fun pageAction(title: String, image: Int, active: Boolean = true, click: () -> Unit) = row().apply {
-        if (windowDp >= 395) { put(art(image, ink), dp(19), dp(19)); space(6) }
-        put(label(title, 15, true), WRAP)
-    }.action(title, tap = click).apply {
-        isEnabled = active && !host.loading && !host.sending
+    val image = TabletPaper(this@material, preview.bitmap, pageKey, pdf)
+    val title = when {
+        host.selecting -> "拖动框选，四角可调整"
+        pdf -> "我的教材 · 第 ${host.pageNumber} 页"
+        else -> "我的题图"
+    }
+    grow(column().apply {
+        inset(9, 7)
+        background = shape(surface, 16, line)
+        put(row().apply {
+            val heading = label(title, 15, true, leaf).apply { inset(5, 4) }
+            grow(heading)
+            if (host.selecting) {
+                val toggle = label("平移", 15, true).apply { inset(16, 4) }
+                put(toggle.action("平移", soft) {
+                    image.panOnly = !image.panOnly
+                    heading.text = if (image.panOnly) "放大后拖动平移" else title
+                    toggle.text = if (image.panOnly) "框选" else "平移"
+                    toggle.contentDescription = toggle.text
+                }, WRAP)
+            }
+        })
+        grow(image)
+    })
+    space(5)
+    if (host.selecting) {
+        put(row().apply {
+            grow(button("取消") { host.back() })
+            space(6)
+            grow(button("重选") { host.selectingBox = null; host.render() })
+            space(6)
+            grow(button("加入提问", true) { image.addSelection() }, 1.5f)
+        })
+    } else if (pdf) put(pageControls())
+    else put(row().apply {
+        grow(button("从相册选择", image = R.drawable.pad_ic_image) { host.pick(false) })
+        space(8)
+        grow(button("查看大图", image = R.drawable.pad_ic_focus) {
+            host.showDialog(host.dialogBuilder()
+                .setView(TabletPaper(this@material, preview.bitmap, "$pageKey.full", false))
+                .setPositiveButton("关闭", null), expand = true)
+        })
+    })
+}
+
+private fun TabletViews.pageControls() = row().apply {
+    val n = host.pageNumber
+    val pages = host.pageCount
+    fun navigate(title: String, image: Int, to: Int) = row().apply {
+        gravity = Gravity.CENTER
+        minimumWidth = dp(48)
+        put(art(image, ink), dp(19), dp(19))
+        if (windowDp >= 480 && ctx.resources.configuration.fontScale <= 1.35f) {
+            space(5); put(label(title, 15, true), WRAP)
+        }
+    }.action(title) { host.page(to) }.apply {
+        isEnabled = to in 1..pages && !host.sending
         alpha = if (isEnabled) 1f else .36f
     }
-    if (pdf) {
-        val n = host.pageNumber
-        val pages = host.pageCount
-        nav.put(pageAction("上一页", R.drawable.pad_ic_left, n > 1) { host.page(n - 1) }, WRAP)
-        val pageLabel = if (host.loading) "读取中…" else "第 $n 页，共 $pages 页"
-        nav.grow(label(pageLabel, 15, color = muted).apply {
-            gravity = Gravity.CENTER
-        }.action(if (pages > 1) "$pageLabel，点按跳页" else pageLabel) { if (pages > 1) host.jump() })
-        nav.put(pageAction("下一页", R.drawable.pad_ic_right, n < pages) { host.page(n + 1) }, WRAP)
-    } else {
-        nav.put(pageAction("重新拍照", R.drawable.pad_ic_camera) { host.camera() }, WRAP)
-        // A plain View with wrap_content height consumes the entire available image area.
-        nav.put(View(ctx), 0, 1, 1f)
-        nav.put(pageAction("从相册选择", R.drawable.pad_ic_image) { host.pick(false) }, WRAP)
-    }
-    put(nav)
+    put(navigate("上一页", R.drawable.pad_ic_left, n - 1), WRAP)
+    val pageLabel = host.book.printed(n)?.let { "书页 $it · PDF $n" } ?: "第 $n 页，共 $pages 页"
+    grow(label(pageLabel, 15, color = muted).apply {
+        gravity = Gravity.CENTER
+    }.action("$pageLabel，点按跳页或校准印刷页码") { host.jump() })
+    put(navigate("下一页", R.drawable.pad_ic_right, n + 1), WRAP)
 }
 
 internal fun TabletViews.transcript(body: LinearLayout) = with(body) {
@@ -130,10 +191,10 @@ internal fun TabletViews.transcript(body: LinearLayout) = with(body) {
     }, top = 16)
 }
 
-private fun TabletViews.assistant(pdf: Boolean) = column().apply {
-    val p = host.pageNumber
+private fun TabletViews.assistant(pdf: Boolean): View {
+    val page = host.pageNumber
     val level = host.hintLevel
-    put(row().apply {
+    val heading = row().apply {
         put(art(if (pdf) R.drawable.pad_ic_sparkles else R.drawable.pad_ic_bulb, leaf), dp(22), dp(22))
         space(8)
         grow(label(if (pdf) "本页讲解" else "分级提示", 20, true))
@@ -141,72 +202,141 @@ private fun TabletViews.assistant(pdf: Boolean) = column().apply {
         else put(label("$level / 3", 16, color = muted).apply {
             contentDescription = if (level == 0) "未展开提示，共 3 级" else "当前第 $level 级提示，共 3 级"
         }, WRAP)
-    }, h = dp(48))
+        minimumHeight = dp(48)
+    }
     val body = column()
-    fun tip(name: String, text: String) = body.put(row().apply {
-        put(View(ctx).apply { setBackgroundColor(line) }, dp(3), MATCH)
-        space(14)
-        grow(column().apply {
-            put(label(name, textSize, true))
-            put(label(text, textSize - 1, color = muted).apply { setLineSpacing(0f, 1.3f) }, top = 6)
-        })
-    }, top = 17)
-    if (!host.loading) {
-        if (pdf) {
-            if (host.thread.turns.isNotEmpty()) {
-                body.put(label(if (host.sample) "高中物理 · 第 $p 页" else "我的教材 · 第 $p 页", 14, color = muted))
-            } else if (host.sample) {
-                body.put(label(Lesson.explanations[p - 1], textSize).apply { setLineSpacing(0f, 1.24f) }, top = 8)
-                tip("想一想", Lesson.reflection[p - 1])
-            } else if (host.thread.explanation.isEmpty()) {
-                body.put(label("翻页不会发送图片。点「讲解本页」或输入问题，确认后才会发送当前页图片和问题。", textSize, color = muted), top = 12)
-            }
-            if (host.thread.explanation.isNotBlank()) body.put(label(host.thread.explanation, textSize).apply {
+    val actions = row()
+    val ready = !host.loading && host.preview != null
+    if (ready && pdf) {
+        val explanation = host.thread.explanation
+        if (explanation.isNotBlank()) {
+            body.put(label(explanation, textSize).apply {
                 setTextIsSelectable(true)
+                setLineSpacing(0f, 1.24f)
             }, top = 8)
-        } else {
-            if (host.sample) body.put(label("已读到你的式子 Gₓ = −mg sin θ。\n先检查分量的方向，再检查大小。", textSize), top = 8)
-            else body.put(label("请先核对题图和作答。确认后会发送当前题图、本次问题和本题最近的问答（最多 ${TabletQuestion.MAX_TURNS} 轮）。追问不会升级提示。", textSize), top = 8)
-            val text = if (host.sample) Lesson.hints[level] else
-                prefs.getString("photo.hint.$level", null) ?: "先标出最没有把握的那一步。"
-            tip(if (host.sample || level == 0) Lesson.hintTitles[level] else listOf("", "一级提示", "二级提示", "三级提示")[level], text)
+        } else if (host.thread.turns.isEmpty()) {
+            val notice = when {
+                host.selection != null -> "只发送框选图片和问题，不附带整页或历史问答。"
+                host.textOnly -> "图片已移除。只发送本次问题。"
+                else -> "翻页不会发送图片。点「讲解本页」或输入问题，确认后才会发送当前页图片和问题。"
+            }
+            body.put(label(notice, textSize, color = muted), top = 10)
         }
+        if (host.selection == null && !host.textOnly) {
+            actions.put(button("讲解本页", image = R.drawable.pad_ic_book) {
+                host.ask("请用中文分步讲解这一页的重点和思路。", explain = true)
+            }, WRAP)
+            actions.space(8)
+        }
+        actions.put(button("拍题提示", true, R.drawable.pad_ic_camera) { host.go(PHOTO) }, WRAP)
+    } else if (ready) {
+        hintSteps(body, actions, level)
     }
     transcript(body)
     body.space(16)
-    val actions = row()
-    if (pdf) {
-        if (host.sample) {
-            actions.put(button("看看思路", false, R.drawable.pad_ic_bulb) {
-                host.note("思路", Lesson.thoughts[p - 1])
-            }, WRAP)
-        } else {
-            actions.put(button("讲解本页", true) {
-                host.ask("请用中文分步讲解这一页的重点和思路。", explain = true)
-            }, WRAP)
-        }
-        actions.space(8)
-        if (host.sample) actions.put(button("练一道同类题", true) { host.go(PHOTO, demo = true) }, WRAP)
-        else actions.put(button("拍题提示") { host.go(PHOTO) }, WRAP)
-    } else {
-        if (level > 0) {
-            actions.put(button(if (level == 1) "收起提示" else "上一级提示") { host.hint(level - 1) }, WRAP)
-            actions.space(8)
-        }
-        val name = listOf("查看一级提示", "查看二级提示", "查看三级提示", "重新练习")[level]
-        actions.put(button(name, true, if (level == 3) null else R.drawable.pad_ic_bulb) {
-            host.hint((level + 1) % 4)
-        }, WRAP)
-    }
     val scroll = scrolling(body)
-    grow(scroll)
-    if (host.thread.turns.isNotEmpty()) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
-    if (!host.sending && !host.loading) {
-        put(android.widget.HorizontalScrollView(ctx).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(actions)
-        })
-        space(10)
+    if (ready && !host.sending) rememberAnswer(scroll)
+    if (host.sending) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    val strip = HorizontalScrollView(ctx).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(actions)
     }
-    put(composer(if (!pdf) "追问这一步" else if (host.thread.turns.isEmpty()) "问问这一页" else "继续追问第 $p 页"))
+    val placeholder = when {
+        !pdf -> "追问这一步"
+        host.selection != null -> "问问选中区域"
+        host.textOnly -> "输入文字问题"
+        host.thread.turns.isEmpty() -> "问问这一页"
+        else -> "继续追问第 $page 页"
+    }
+    return object : LinearLayout(ctx) {
+        init {
+            orientation = VERTICAL
+            put(heading)
+            grow(scroll)
+            put(strip)
+            put(composer(placeholder), top = 8)
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val available = MeasureSpec.getSize(heightMeasureSpec)
+            val typing = editingWithKeyboard()
+            heading.visibility = if (available < dp(245)) GONE else VISIBLE
+            strip.visibility = if (!ready || host.sending || (typing && available < dp(395))) GONE else VISIBLE
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+}
+
+private fun TabletViews.hintSteps(body: LinearLayout, actions: LinearLayout, level: Int) {
+    body.put(label(if (level == 0) "请先核对题图和作答。确认发送后再获取一级提示。"
+        else "可以回看已经获取的提示。追问会停留在当前级别。", textSize, color = muted), top = 8)
+    val names = listOf("先自己检查", "一级提示", "二级提示", "三级提示")
+    for (step in 1..3) {
+        val hint = prefs.getString("photo.hint.$step", null)
+        val active = step == level && hint != null
+        val canOpen = !host.sending && !active && (hint != null || step == level + 1)
+        val state = when {
+            active -> "当前"
+            hint != null -> "回看"
+            step == level + 1 -> "获取"
+            else -> "未解锁"
+        }
+        val group = column().apply {
+            inset(14, 12)
+            put(row().apply {
+                grow(label(names[step], 16, true, if (active) leaf else ink))
+                put(label(state, 14, color = if (active) leaf else muted), WRAP)
+            })
+            if (active) put(label(hint.orEmpty(), textSize).apply {
+                setTextIsSelectable(true)
+                setLineSpacing(0f, 1.25f)
+            }, top = 10)
+        }
+        if (canOpen) group.action(state + names[step], soft) { host.hint(step) }
+        else group.background = shape(if (active) tone("#EAF6F0", "#223D33") else soft, 14)
+        body.put(group, top = 10)
+    }
+    if (level > 0) {
+        actions.put(button(if (level == 1) "收起提示" else "上一级提示") { host.hint(level - 1) }, WRAP)
+        actions.space(8)
+    }
+    val title = if (level == 3) "重新练习" else "查看" + names[level + 1]
+    actions.put(button(title, true) { host.hint((level + 1) % 4) }, WRAP)
+}
+
+/** Restore relative progress after font or width changes, without merging unrelated pages. */
+private fun TabletViews.rememberAnswer(scroll: ScrollView) {
+    val key = "$pageKey.position"
+    val task = host.task
+    val material = host.book.file(task)
+    val turns = host.thread.turns
+    val last = turns.lastOrNull()?.hashCode() ?: 0
+    val current = if (screen == PHOTO) host.hintLevel else host.thread.explanation.hashCode()
+    val sameTurn = prefs.getInt("$key.turn", 0) == last
+    val sameContent = prefs.getInt("$key.content", 0) == current
+    val restore = when {
+        !sameTurn && turns.isNotEmpty() -> 1f
+        !sameContent -> 0f
+        else -> prefs.getFloat(key, 0f)
+    }
+    fun range() = (scroll.getChildAt(0).height - scroll.height).coerceAtLeast(0)
+    scroll.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) = Unit
+        override fun onViewDetachedFromWindow(view: View) {
+            if (view.height <= 0 || host.book.file(task) != material) return
+            val distance = range()
+            val ratio = if (distance > 0) (view.scrollY.toFloat() / distance).coerceIn(0f, 1f) else restore
+            if (distance > 0 || prefs.contains(key)) {
+                prefs.edit().putFloat(key, ratio).putInt("$key.turn", last)
+                    .putInt("$key.content", current).apply()
+            }
+        }
+    })
+    scroll.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+        override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+            if (v.height <= 0) return
+            v.removeOnLayoutChangeListener(this)
+            scroll.scrollTo(0, (range() * restore).roundToInt())
+        }
+    })
 }

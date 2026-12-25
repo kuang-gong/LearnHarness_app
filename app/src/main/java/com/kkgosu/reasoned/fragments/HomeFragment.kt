@@ -102,7 +102,8 @@ class HomeFragment : ToolbarFragment(R.layout.fragment_shell) {
         val views = inflater.inflate(R.layout.fragment_home, container, false)
         pageView = views
         views.findViewById<Button>(R.id.home_probe).apply {
-            visibility = if (sample) View.GONE else View.VISIBLE
+            // The tablet has its own personal-material reader and connection test.
+            visibility = if (sample || resources.configuration.smallestScreenWidthDp >= 600) View.GONE else View.VISIBLE
             setOnClickListener { Nav.go(activity, StudyProbeFragment::class.java, null) }
         }
         views.findViewById<Button>(R.id.home_new_session).apply {

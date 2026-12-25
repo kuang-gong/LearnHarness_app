@@ -18,5 +18,6 @@ internal data class ChatGptStatus(
     val busy: Boolean = false,
     val waitingForBrowser: Boolean = false,
     val signedIn: String = "",
-    val error: String = ""
+    val error: String = "",
+    val openingBrowser: Boolean = false
 )

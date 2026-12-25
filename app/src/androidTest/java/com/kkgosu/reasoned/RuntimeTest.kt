@@ -33,6 +33,7 @@ import com.kkgosu.reasoned.storage.knowledge
 import com.kkgosu.reasoned.utils.objects
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -108,6 +109,36 @@ class RuntimeTest {
             assertTrue(local(connection).isEmpty())
         } finally {
             app.modelCatalog.forget(connection)
+        }
+    }
+
+    @Test
+    fun lateModelRefreshCannotUndoANewerListOrCredentialRemoval() = runBlocking {
+        val id = "fixture-${UUID.randomUUID()}"
+        val catalog = app.modelCatalog
+        val latest = listOf("current" to "Current")
+        try {
+            withTimeout(8000) {
+                for (invalidate in listOf(false, true)) {
+                    val started = CompletableDeferred<Unit>()
+                    val release = CompletableDeferred<Unit>()
+                    val earlier = async {
+                        catalog.available(id, refresh = true) {
+                            started.complete(Unit)
+                            release.await()
+                            listOf("old" to "Old")
+                        }
+                    }
+                    started.await()
+                    if (invalidate) catalog.forget(id) else catalog.available(id, refresh = true) { latest }
+                    release.complete(Unit)
+                    val expected = if (invalidate) emptyList() else latest
+                    assertEquals(expected, earlier.await())
+                    assertEquals(expected, catalog.available(id) { error("Unexpected network lookup") })
+                }
+            }
+        } finally {
+            catalog.forget(id)
         }
     }
 

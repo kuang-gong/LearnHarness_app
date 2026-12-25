@@ -24,7 +24,11 @@ class TabletQuestionTest {
     @Test fun confirmationDescribesOnlyTheMaterialAndHistoryActuallySent() {
         assertEquals("将发送本次问题。", chat.sendSummary(Screen.HOME))
         assertEquals("将发送本次问题和当前页图片。", chat.copy(image = page).sendSummary(Screen.BOOK))
-        assertEquals("将发送本次问题和当前示例文字。", chat.sendSummary(Screen.PHOTO))
+        assertEquals("将发送本次问题。", chat.sendSummary(Screen.PHOTO))
+        val cropped = chat.copy(image = page, regionOnly = true)
+        assertEquals("仅发送本次问题和选区图片，不含整页和历史问答。", cropped.sendSummary(Screen.BOOK))
+        assertTrue(runCatching { cropped.copy(history = listOf("old" to "private")).request("model") }.isFailure)
+        assertTrue(runCatching { cropped.copy(image = null).request("model") }.isFailure)
         val turns = listOf("第一问" to "答一", "第二问" to "答二")
         assertEquals("将发送本次问题、当前题图和本题最近 2 轮问答。",
             chat.copy(image = photo, history = turns).sendSummary(Screen.PHOTO))

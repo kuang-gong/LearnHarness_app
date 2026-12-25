@@ -24,10 +24,12 @@ internal class ProbeTarget private constructor(
         question.run(model, app.provider(connection))
     }
 
+    fun sameSelection(other: ProbeTarget?) = other != null && other.connection == connection &&
+        other.model == model && other.destination == destination && other.keyless == keyless
+
     private suspend fun verifySelection(app: ReasonedApplication) {
         val now = selected(app)
-        if (now == null || now.connection != connection || now.model != model ||
-            now.destination != destination || now.keyless != keyless)
+        if (!sameSelection(now))
             throw ProviderFailure("probe_changed")
     }
 

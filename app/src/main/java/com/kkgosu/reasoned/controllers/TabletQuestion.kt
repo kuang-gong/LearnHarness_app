@@ -14,7 +14,8 @@ internal data class TabletQuestion(
     val prompt: String,
     val history: List<Pair<String, String>>,
     val image: StudyProbe.Input?,
-    val hintLevel: Int
+    val hintLevel: Int,
+    val regionOnly: Boolean = false
 ) {
     // A data class's default representation would include private messages.
     override fun toString() = "TabletQuestion(hintLevel=$hintLevel, hasImage=${image != null})"
@@ -28,13 +29,15 @@ internal data class TabletQuestion(
             append("direction 正负方向，projection 投影或分解，object 研究对象，units 单位，")
             append("given 题设条件，label 图示标号，algebra 式子变形，unclear 信息不足。")
         } else {
-            if (image != null) append("只根据所附教材第 ${image.page} 页和本页对话讲解，不虚构其他页的内容。")
+            if (regionOnly) append("图片只是学习者框选的局部，请仅针对选区讲解，看不到的内容请先询问。")
+            else if (image != null) append("只根据所附教材第 ${image.page} 页和本页对话讲解，不虚构其他页的内容。")
             append("用简洁的中文回答当前问题，解释理由，必要时分步说明。")
         }
     }
 
     internal fun request(model: String): JSONObject {
         require(hintLevel in -1..3)
+        require(!regionOnly || (image?.task == StudyProbe.Task.PAGE && history.isEmpty()))
         require(image == null || (image.task == StudyProbe.Task.HINT) == (hintLevel >= 0))
         require(prompt.isNotBlank() && prompt.length <= MAX_PROMPT)
         val input = JSONArray()

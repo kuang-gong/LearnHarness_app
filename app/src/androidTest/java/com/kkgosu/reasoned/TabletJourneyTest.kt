@@ -3,7 +3,6 @@ package com.kkgosu.reasoned
 import android.app.Activity
 import android.app.Instrumentation
 import android.app.UiAutomation
-import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -25,6 +24,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.kkgosu.reasoned.controllers.StudyProbe.Task
 import com.kkgosu.reasoned.fragments.tablet.TabletNotebook
 import java.io.File
 import org.junit.Assert.assertTrue
@@ -97,9 +97,18 @@ class TabletJourneyTest {
             val editor = filterIsInstance<EditText>().singleOrNull()
             if (editor != null) return@onScreen editor.text.toString() == text
             // A narrow tablet may show the material and the conversation on separate tabs.
-            if (!switched) switched = action("讲解")?.performClick() == true
+            if (!switched) switched = (action("讲解") ?: action("提示"))?.performClick() == true
             false
         }
+    }
+
+    private fun editable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isEditable && node.isVisibleToUser) return node
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            editable(child)?.let { return it }
+        }
+        return null
     }
 
     private fun dialogAction(title: String, action: String) = await("$title / $action") {
@@ -114,6 +123,32 @@ class TabletJourneyTest {
         assertTrue(automation.setRotation(rotation))
         await("Tablet rotated") { app.resources.configuration.orientation == orientation }
         automation.waitForIdle(300, 5000)
+    }
+
+    private fun ActivityScenario<MainActivity>.expectMaterial(label: String) {
+        onScreen("Material: $label") {
+            if (filterIsInstance<TextView>().any { it.text.contains(label) && it.getGlobalVisibleRect(Rect()) })
+                return@onScreen true
+            (action("教材") ?: action("题目"))?.takeUnless { it.isSelected }?.performClick()
+            false
+        }
+    }
+
+    private fun ActivityScenario<MainActivity>.choosePhoto() {
+        click("拍题提示", viaMenu = true)
+        dialogAction("选择题图", "从相册选择")
+        dialogAction("使用新题图", "使用题图")
+        expectMaterial("我的题图")
+    }
+
+    // Simulate previously received hints on the imported file. No account or model calls.
+    private fun cacheHints(notebook: TabletNotebook) {
+        assertTrue(notebook.file(Task.HINT)?.isFile == true)
+        assertTrue(notebook.prefs.edit()
+            .putString("photo.hint.1", "先找方向")
+            .putString("photo.hint.2", "试着做投影")
+            .putString("photo.hint.3", "再核对符号")
+            .commit())
     }
 
     @Test
@@ -132,32 +167,56 @@ class TabletJourneyTest {
         val bookDraft = "如果把正方向反过来呢？"
         try {
             rotate(landscape, Configuration.ORIENTATION_LANDSCAPE)
-            assertTrue(app.getSharedPreferences("tablet.study", Context.MODE_PRIVATE).edit().clear().commit())
-            ActivityScenario.launch(MainActivity::class.java).use { ui ->
-                ui.expect("未配置")
-                ui.write(homeDraft)
-                ui.click("发送")
-                dialogAction("连接模型后发送", "继续编辑")
-                ui.expectDraft(homeDraft)
+            withLocalMaterials { notebook ->
+                ActivityScenario.launch(MainActivity::class.java).use { ui ->
+                    ui.expect("未配置")
+                    ui.onScreen("Fresh home has no synthetic history or resume card") {
+                        action("打开 PDF") != null && action("拍一道题") != null &&
+                            action("最近对话") == null && none {
+                                it is TextView && (it.text.contains("示例") || it.text.contains("继续学习"))
+                            }
+                    }
+                    ui.write(homeDraft)
+                    ui.click("发送")
+                    dialogAction("连接模型后发送", "继续编辑")
+                    ui.expectDraft(homeDraft)
+                    ui.click("拍一道题")
+                    dialogAction("选择题图", "取消")
+                    ui.expectDraft(homeDraft)
+                    ui.click("打开 PDF")
+                    dialogAction("使用新教材", "取消")
+                    ui.expectDraft(homeDraft)
+                    assertTrue(notebook.recent().isEmpty() && notebook.lastMaterial() == null)
 
-                ui.click("学教材", viaMenu = true)
-                ui.click("下一页")
-                ui.expect("如何选择正方向")
-                ui.expectDraft("")
-                ui.write(bookDraft)
-                rotate(portrait, Configuration.ORIENTATION_PORTRAIT)
-                ui.expect("如何选择正方向")
-                ui.expectDraft(bookDraft)
+                    ui.click("打开 PDF")
+                    dialogAction("使用新教材", "使用教材")
+                    ui.expectMaterial("我的教材 · 第 1 页")
+                    ui.expectDraft(homeDraft)
+                    ui.expectMaterial("我的教材 · 第 1 页")
+                    ui.click("下一页")
+                    ui.expectMaterial("我的教材 · 第 2 页")
+                    ui.expectDraft("")
+                    ui.write(bookDraft)
+                    rotate(portrait, Configuration.ORIENTATION_PORTRAIT)
+                    ui.expectMaterial("我的教材 · 第 2 页")
+                    ui.expectDraft(bookDraft)
 
-                rotate(landscape, Configuration.ORIENTATION_LANDSCAPE)
-                ui.click("拍题提示", viaMenu = true)
-                ui.expect("练习题 · 示例")
-                ui.click("查看一级提示")
-                ui.click("查看二级提示")
-                ui.expect("二级提示 · 作投影")
-                ui.click("学教材", viaMenu = true)
-                ui.expect("如何选择正方向")
-                ui.expectDraft(bookDraft)
+                    rotate(landscape, Configuration.ORIENTATION_LANDSCAPE)
+                    ui.choosePhoto()
+                    ui.expectDraft("")
+                    cacheHints(notebook)
+                    ui.click("查看一级提示")
+                    ui.click("查看二级提示")
+                    ui.expect("试着做投影")
+                    ui.click("学教材", viaMenu = true)
+                    ui.expectMaterial("我的教材 · 第 2 页")
+                    ui.expectDraft(bookDraft)
+                    ui.click("学习首页", viaMenu = true)
+                    ui.expectDraft("")
+                    ui.click("继续阅读")
+                    ui.expectMaterial("我的教材 · 第 2 页")
+                    ui.expectDraft(bookDraft)
+                }
             }
         } finally {
             automation.setRotation(initialRotation)
@@ -169,9 +228,9 @@ class TabletJourneyTest {
     fun openCourseFromPersonalGraphAndReturnToTabletWithoutStartingARequest() {
         assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        TabletNotebook(app).clear()
         ActivityScenario.launch(MainActivity::class.java).use { ui ->
             ui.click("知识图谱", viaMenu = true)
-            ui.click("我的知识图谱")
             ui.expect("新建课程")
             ui.onScreen("Open existing course flow") {
                 firstOrNull { it.id == R.id.home_new_session && it.isLaidOut }?.performClick() == true
@@ -189,13 +248,7 @@ class TabletJourneyTest {
             ui.expect("搜索知识点")
             instrumentation.uiAutomation.waitForIdle(400, 4000)
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            await("Return to the tablet graph after the restored course") {
-                automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("我的知识图谱")
-                    ?.any { it.isVisibleToUser } == true
-            }
-            instrumentation.uiAutomation.waitForIdle(450, 4000)
-            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            await("Return to the tablet home screen") {
+            await("Return directly to the tablet home screen") {
                 automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("今天想学什么")
                     ?.any { it.isVisibleToUser } == true
             }
@@ -232,9 +285,7 @@ class TabletJourneyTest {
         }
     }
 
-    @Test
-    fun localMaterialsKeepIndependentDraftsWhenSwitchingToSamplePractice() {
-        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 650 && app.packageName.endsWith(".debug"))
+    private fun withLocalMaterials(run: (TabletNotebook) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val dir = File(app.cacheDir, "m0-photo").apply { mkdirs() }
         val pdf = File.createTempFile("test-tablet-", ".pdf", dir)
@@ -271,6 +322,73 @@ class TabletJourneyTest {
             picture.eraseColor(Color.GREEN)
             photo.outputStream().use { assertTrue(picture.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
             picture.recycle()
+            run(notebook)
+        } finally {
+            instrumentation.removeMonitor(files)
+            notebook.clear()
+            // Instrumentation can kill the process before the last asynchronous cleanup finishes.
+            assertTrue(notebook.prefs.edit().commit())
+            pdf.delete()
+            photo.delete()
+        }
+    }
+
+    @Test
+    fun selectedRegionAndPageNumberStayWithOnePageUntilRemoved() {
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
+        withLocalMaterials { notebook ->
+            ActivityScenario.launch(MainActivity::class.java).use { ui ->
+                ui.click("打开 PDF")
+                dialogAction("使用新教材", "使用教材")
+                ui.expectMaterial("我的教材 · 第 1 页")
+                ui.click("下一页")
+                ui.expectMaterial("我的教材 · 第 2 页")
+                ui.click("第 2 页，共 2 页，点按跳页或校准印刷页码")
+                dialogAction("跳转到指定页", "校准印刷页码")
+                await("Set physical page to printed page 1") {
+                    val root = automation.rootInActiveWindow ?: return@await false
+                    if (root.findAccessibilityNodeInfosByText("保存并返回").isEmpty()) return@await false
+                    val text = editable(root) ?: return@await false
+                    val args = android.os.Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "1")
+                    }
+                    text.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                }
+                dialogAction("校准印刷页码", "保存并返回")
+                ui.expect("书页 1 · PDF 2")
+                assertTrue(notebook.printed(2) == 1)
+                ui.click("框选")
+                ui.click("教材第 2 页，拖动框选或点按选中间区域")
+                ui.click("加入提问")
+                ui.expect("仅附选区")
+                ui.write("请解释这张局部图")
+                ui.recreate()
+                ui.expectDraft("请解释这张局部图")
+                ui.expect("仅附选区")
+                ui.click("移除选区")
+                ui.expect("仅发送文字")
+                ui.click("发送")
+                dialogAction("连接模型后发送", "继续编辑")
+                ui.expectDraft("请解释这张局部图")
+                ui.expectMaterial("我的教材 · 第 2 页")
+                ui.click("上一页")
+                ui.expectMaterial("我的教材 · 第 1 页")
+                ui.expectDraft("")
+                ui.expectMaterial("我的教材 · 第 1 页")
+                ui.click("下一页")
+                ui.expectMaterial("我的教材 · 第 2 页")
+                ui.expectDraft("请解释这张局部图")
+                ui.expect("仅发送文字")
+                ui.click("附上整页")
+                ui.onScreen("Full-page mode only after explicit reattachment") { action("讲解本页") != null }
+            }
+        }
+    }
+
+    @Test
+    fun localMaterialsKeepIndependentDraftsAcrossHistoryAndHintReset() {
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 650 && app.packageName.endsWith(".debug"))
+        withLocalMaterials { notebook ->
             ActivityScenario.launch(MainActivity::class.java).use { ui ->
                 ui.click("添加材料")
                 await("Choose a local PDF from the attachment menu") {
@@ -281,50 +399,72 @@ class TabletJourneyTest {
                     }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
                 }
                 dialogAction("使用新教材", "使用教材")
-                ui.expect("我的教材 · 第 1 页")
+                ui.expectMaterial("我的教材 · 第 1 页")
+                ui.expectDraft("")
                 ui.write("第一页的问题")
+                ui.expectMaterial("我的教材 · 第 1 页")
                 ui.click("下一页")
-                ui.expect("我的教材 · 第 2 页")
+                ui.expectMaterial("我的教材 · 第 2 页")
                 ui.expectDraft("")
                 ui.write("第二页的问题")
-                ui.click("拍题提示", viaMenu = true)
-                ui.click("从相册选择")
-                dialogAction("使用新题图", "使用题图")
-                ui.expect("我的题图")
+                ui.click("打开 PDF")
+                dialogAction("使用新教材", "取消")
+                ui.expectMaterial("我的教材 · 第 2 页")
+                ui.expectDraft("第二页的问题")
+                ui.choosePhoto()
                 ui.onScreen("The selected photo is visible") {
-                    action("放大当前材料")?.getGlobalVisibleRect(Rect()) == true
+                    action("当前题图，点按放大")?.getGlobalVisibleRect(Rect()) == true
                 }
-                ui.write("自己的解题过程")
-                ui.click("学习首页", viaMenu = true)
-                ui.click("试读教材")
-                ui.click("练一道同类题")
-                ui.expect("练习题 · 示例")
                 ui.expectDraft("")
+                ui.write("自己的解题过程")
+                notebook.save("photo.current", notebook.load("photo.current").apply {
+                    turns.add("检查摩擦力方向" to "试着画出受力图。")
+                })
+                ui.click("学习首页", viaMenu = true)
+                ui.click("全部对话")
+                ui.click("教材")
+                ui.write("摩擦力")
+                ui.expect("没有找到相关记录")
+                ui.click("拍题")
+                ui.expect("拍题提示  ·  有未发送的问题")
+                ui.onScreen("Open the filtered photo result, not the navigation shortcut") {
+                    lastOrNull { it.contentDescription == "检查摩擦力方向" && it.isClickable && it.isLaidOut }
+                        ?.performClick() == true
+                }
+                ui.expectMaterial("我的题图")
+                ui.expectDraft("自己的解题过程")
+                ui.click("返回")
+                ui.expectDraft("摩擦力")
+                ui.onScreen("History remembers its photo filter") { action("拍题")?.isSelected == true }
+                ui.click("清空关键词")
+                ui.expectDraft("")
+                ui.click("返回")
+                cacheHints(notebook)
+                ui.click("继续拍题")
+                ui.expectMaterial("我的题图")
+                ui.expectDraft("自己的解题过程")
                 ui.click("查看一级提示")
                 ui.click("查看二级提示")
                 ui.click("查看三级提示")
+                ui.expect("3 / 3")
                 ui.click("重新练习")
-                ui.expect("先自己检查")
-                ui.click("拍题提示", viaMenu = true)
-                ui.expect("我的题图")
+                dialogAction("重新练习这道题", "取消")
+                ui.expect("3 / 3")
+                ui.click("重新练习")
+                dialogAction("重新练习这道题", "重新练习")
+                ui.expect("0 / 3")
                 ui.expectDraft("自己的解题过程")
                 ui.click("查看一级提示")
                 dialogAction("连接模型后发送", "继续编辑")
                 ui.expect("0 / 3")
                 ui.click("学教材", viaMenu = true)
-                ui.expect("我的教材 · 第 2 页")
+                ui.expectMaterial("我的教材 · 第 2 页")
                 ui.expectDraft("第二页的问题")
+                ui.expectMaterial("我的教材 · 第 2 页")
                 ui.click("上一页")
-                ui.expect("我的教材 · 第 1 页")
+                ui.expectMaterial("我的教材 · 第 1 页")
                 ui.expectDraft("第一页的问题")
             }
-        } finally {
-            instrumentation.removeMonitor(files)
-            notebook.clear()
-            // Instrumentation can kill the process before the last asynchronous cleanup finishes.
-            assertTrue(notebook.prefs.edit().commit())
-            pdf.delete()
-            photo.delete()
         }
     }
 }

@@ -109,7 +109,7 @@ internal class ChatGptAuth(
         val previous = login
         if (previous?.isActive == true && (!retry || !mutable.value.waitingForBrowser)) return
         loginId = id
-        mutable.update { it.copy(busy = true, waitingForBrowser = false, error = "", signedIn = "") }
+        mutable.update { it.copy(busy = true, openingBrowser = true, waitingForBrowser = false, error = "", signedIn = "") }
         // Assign ownership before cancellation. An obsolete finally must not clear the new attempt.
         val next = scope.launch(start = CoroutineStart.LAZY) {
             var signedIn = ""
@@ -169,7 +169,7 @@ internal class ChatGptAuth(
                                     stage = "open_browser"
                                     context.startActivity(intent)
                                     stage = "await_callback"
-                                    mutable.update { it.copy(waitingForBrowser = true) }
+                                    mutable.update { it.copy(openingBrowser = false, waitingForBrowser = true) }
                                     callback.await(state, id)
                                 }
                             }
@@ -249,7 +249,8 @@ internal class ChatGptAuth(
                 if (login === coroutineContext[Job]) {
                     login = null
                     mutable.update {
-                        it.copy(busy = false, waitingForBrowser = false, error = failure, signedIn = signedIn)
+                        it.copy(busy = false, openingBrowser = false, waitingForBrowser = false,
+                            error = failure, signedIn = signedIn)
                     }
                 }
             }
