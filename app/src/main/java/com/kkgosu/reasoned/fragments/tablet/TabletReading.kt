@@ -42,7 +42,11 @@ internal fun TabletViews.workspace(): View {
             grow(column().apply {
                 put(label(title, 16, active, if (active) leaf else muted).apply { gravity = Gravity.CENTER }, h = dp(46))
                 put(View(ctx).apply { setBackgroundColor(if (active) leaf else line) }, h = dp(2))
-            }.action(title, tap = pick).apply { isSelected = active })
+            }.action(title, tap = pick).apply {
+                isSelected = active
+                isEnabled = !host.loading && !host.sending
+                if (!isEnabled) alpha = .55f
+            })
         }
         if (withPaper) tab(if (pdf) "教材" else "题目", !host.answer) { host.showAnswer(false) }
         tools.forEach { (title, view) ->
