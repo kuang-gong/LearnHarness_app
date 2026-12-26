@@ -27,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kkgosu.reasoned.controllers.StudyProbe.Task
 import com.kkgosu.reasoned.fragments.tablet.TabletNotebook
 import com.kkgosu.reasoned.fragments.tablet.notes
+import com.kkgosu.reasoned.fragments.tablet.index
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -534,6 +535,76 @@ class TabletJourneyTest {
                     ui.expect("原文不可用")
                 }
             } finally { notebook.clear(true) }
+        }
+    }
+
+    private fun dialogText(hint: String, value: String) = await("Enter $hint") {
+        val root = automation.rootInActiveWindow ?: return@await false
+        fun field(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.isEditable && node.hintText?.toString() == hint) return node
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                field(child)?.let { return it }
+            }
+            return null
+        }
+        val input = field(root) ?: return@await false
+        input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        })
+    }
+
+    @Test fun buildChapterLinkTwoPagesAndReturnWithoutChangingReadingPosition() {
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
+        withLocalMaterials { notebook ->
+            ActivityScenario.launch(MainActivity::class.java).use { ui ->
+                ui.click("打开 PDF")
+                dialogAction("使用新教材", "使用教材")
+                ui.expectMaterial("我的教材 · 第 1 页")
+                ui.click("下一页")
+                ui.expectMaterial("我的教材 · 第 2 页")
+                notebook.save("book.1", notebook.load("book.1").apply {
+                    explanation = "正方向与重力投影"
+                    turns.add("换一个方向呢" to "同页的补充")
+                })
+                ui.click("目录")
+                ui.click("手动建目录")
+                dialogText("章名", "相互作用")
+                dialogText("小节名", "力的分解")
+                dialogText("起始页", "1")
+                dialogText("结束页", "2")
+                dialogAction("添加小节", "保存小节")
+                ui.click("补录讲解")
+                ui.writeField("搜索本书", "正方向")
+                ui.click("核对归属")
+                dialogText("多个页码用逗号分开", "1,2")
+                dialogAction("核对讲解归属", "确认关联")
+                ui.click("补录讲解")
+                ui.writeField("搜索本书", "同页")
+                ui.click("核对归属")
+                dialogAction("核对讲解归属", "确认关联")
+                ui.click("讲解")
+                ui.recreate()
+                ui.expect("已筛选")
+                ui.click("显示全部")
+                ui.click("正方向与重力投影")
+                ui.click("查看教材 · PDF 1")
+                ui.expect("当前阅读位置未改变")
+                ui.click("本页讲解")
+                ui.expect("共 2 条")
+                ui.click("回到当前")
+                ui.expectMaterial("我的教材 · 第 2 页")
+                assertTrue(notebook.page == 2)
+                notebook.calibrate(1)
+                assertTrue(notebook.index().onPage(1).size == 2)
+                ui.click("目录")
+                ui.click("整理目录")
+                ui.click("力的分解")
+                dialogAction("力的分解", "隐藏")
+                ui.click("撤销")
+                ui.click("返回")
+                ui.expect("力的分解")
+            }
         }
     }
 }

@@ -393,6 +393,10 @@ internal fun TabletFragment.recoverNote(editor: NoteEditor) {
 internal fun TabletViews.studyPanel(page: StudyPage): View = column().apply {
     inset(pad, 8)
     grow(when (page.panel) {
+        Panel.DIRECTORY -> directory(page)
+        Panel.PASSAGES -> passagesPanel(page)
+        Panel.MANAGE -> managePanel(page)
+        Panel.LINKS -> pageLessons(page.key.toInt(), page)
         Panel.NOTES -> noteList(page)
         Panel.DOCUMENT -> notePanel(page.key)
         Panel.SOURCE -> sourcePanel(page)
@@ -402,7 +406,10 @@ internal fun TabletViews.studyPanel(page: StudyPage): View = column().apply {
                 study.imageError || page.key != store.ownerFor("book.1") -> label("原教材已不可用，请返回核对。")
                 image == null -> label("正在打开原教材…")
                 else -> column().apply {
-                    put(label("回看   ·   PDF ${page.item}    当前阅读位置未改变", 16, true, leaf))
+                    put(row().apply {
+                        grow(label("回看   ·   PDF ${page.item}    当前阅读位置未改变", 16, true, leaf))
+                        put(link("本页讲解") { study.open(StudyPage(Panel.LINKS, page.item)) }, WRAP)
+                    })
                     grow(TabletPaper(this@studyPanel, image.bitmap, "book.review.${page.item}", false))
                 }
             }

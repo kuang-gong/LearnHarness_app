@@ -126,6 +126,8 @@ private fun TabletViews.header(fresh: Boolean) = row().apply {
     val studyPage = study.page
     if (studyPage != null) {
         grow(label(studyPage.panel.title, if (narrow) 18 else 22, true))
+        if (studyPage.panel == Panel.DIRECTORY && !narrow && host.preview != null)
+            put(link("添加小节") { sectionForm(store.index()) }, WRAP)
         put(link("回到当前") { study.close(all = true) }, WRAP)
         return@apply
     }
@@ -162,6 +164,10 @@ private fun TabletViews.header(fresh: Boolean) = row().apply {
             tool(R.drawable.pad_ic_close, "退出框选") { host.back() }
         } else {
             if (pdf && host.preview != null && !host.loading && !host.sending) {
+                if (!host.focus) {
+                    tool(R.drawable.pad_ic_menu, "目录") { study.open(StudyPage(Panel.DIRECTORY)) }
+                    space(5)
+                }
                 tool(R.drawable.pad_ic_scan, "框选") { host.startSelection() }
                 space(7)
             }

@@ -225,6 +225,7 @@ class TabletFragment : AppKitFragment() {
 
     internal fun go(next: Screen, conversation: String = "", push: Boolean = true, requestedPage: Int? = null) {
         if (sending || loading) { toast("请等待当前操作完成，或先将其停止。"); return }
+        if (study.pendingIndex != null) { toast("请先保存目录，或返回放弃调整"); return }
         if (!study.finishEdits()) return
         saveDraft()
         hideKeyboard()
@@ -448,6 +449,10 @@ class TabletFragment : AppKitFragment() {
                 }, h = dp(if (saved == null) 160 else 112))
                 if (!name.isNullOrBlank()) put(label(name, 15, true), top = 10)
                 put(label(warning, 16), top = 10)
+                if (previous && mode == Task.PAGE) {
+                    val index = book.index()
+                    put(label("将移除 ${index.sections.size} 个小节和 ${index.lessons.size} 条目录记录。", 15, color = muted), top = 7)
+                }
                 if (saved != null) {
                     put(keep, top = 8)
                     put(label("1 份笔记 · ${saved.quotes.size} 段摘录。保留文字和来源说明，原文入口将失效。", 15, color = muted))
@@ -544,7 +549,7 @@ class TabletFragment : AppKitFragment() {
         val panel = with(controls()) {
             scrolling(column().apply {
                 inset(22, 8)
-                put(label("将删除导入的教材、题图、平板问答、草稿及 ${notes.size - independent} 份会话笔记。清除后无法恢复。"))
+                put(label("将删除导入的教材、题图、平板问答、草稿、章节目录及 ${notes.size - independent} 份会话笔记。清除后无法恢复。"))
                 if (independent > 0) put(include, top = 8)
                 put(label("保留模型配置、显示偏好和原有课程。", 15, color = muted), top = 10)
             })

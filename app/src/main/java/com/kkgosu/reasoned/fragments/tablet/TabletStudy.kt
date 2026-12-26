@@ -12,15 +12,16 @@ import kotlinx.coroutines.*
 import org.json.JSONArray
 import java.lang.ref.WeakReference
 
-internal enum class StudyTab { LESSON, NOTE }
+internal enum class StudyTab { LESSON, NOTE, PAGE_LINKS }
 internal enum class Panel(val title: String) {
-    NOTES("全部笔记"), DOCUMENT("会话笔记"), SOURCE("回看原文"), PAPER("查看原教材")
+    NOTES("全部笔记"), DOCUMENT("会话笔记"), SOURCE("回看原文"), PAPER("查看原教材"),
+    DIRECTORY("章节目录"), PASSAGES("核对讲解"), MANAGE("整理目录"), LINKS("本页讲解")
 }
 
 // The stack contains identifiers and view positions only. Historical navigation never calls
 // opened(), changes the reading cursor, or replaces the current question and attachment.
 internal class StudyPage(
-    val panel: Panel, val key: String = "", val item: String = "", val ref: Source? = null,
+    val panel: Panel, val key: String = "", var item: String = "", val ref: Source? = null,
     val start: Int = 0, val length: Int = 0,
     var scroll: Int = 0, var sideScroll: Int = 0, var query: String = "", var filter: Int = 0
 ) {
@@ -46,6 +47,22 @@ internal class TabletStudy(val host: TabletFragment) {
     val stack = mutableListOf<StudyPage>()
     val page get() = stack.lastOrNull()
     var tab = StudyTab.LESSON
+    var pendingIndex: Syllabus? = null
+        private set
+    private val undo = mutableListOf<Syllabus?>()
+    fun stage(value: Syllabus) {
+        undo.add(pendingIndex)
+        if (undo.size > 30) undo.removeAt(0)
+        pendingIndex = value
+    }
+    fun undoIndex() {
+        if (undo.isNotEmpty()) pendingIndex = undo.removeAt(undo.lastIndex)
+        else discardIndex()
+    }
+    fun discardIndex() {
+        pendingIndex = null; undo.clear()
+        book.prefs.edit().remove("book.pendingIndex").apply()
+    }
     var note: NoteEditor? = null
     var noteScroll = 0
     var noteFocus = false
@@ -77,6 +94,13 @@ internal class TabletStudy(val host: TabletFragment) {
     }
 
     fun close(all: Boolean = false) {
+        if (pendingIndex != null && (all || page?.panel == Panel.MANAGE)) {
+            host.confirm("放弃未保存的目录调整？", "原目录和问答会保留。", "放弃调整") {
+                discardIndex()
+                close(all)
+            }
+            return
+        }
         if (!finishEdits()) return
         host.hideKeyboard()
         if (all) stack.clear() else if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
@@ -153,6 +177,10 @@ internal class TabletStudy(val host: TabletFragment) {
 
     fun save(out: Bundle) {
         note?.saveNow()
+        pendingIndex?.let {
+            book.prefs.edit().putString("book.pendingIndex", it.encode()).apply()
+            out.putBoolean("pendingIndex", true)
+        }
         out.putString("studyTab", tab.name)
         out.putInt("noteScroll", noteScroll)
         out.putString("exportNote", exportOwner)
@@ -161,6 +189,10 @@ internal class TabletStudy(val host: TabletFragment) {
     }
 
     fun restore(saved: Bundle) {
+        if (saved.getBoolean("pendingIndex")) {
+            pendingIndex = book.prefs.getString("book.pendingIndex", null)?.let(Syllabus::read)
+                ?.takeIf { it.owner == book.ownerFor("book.1") }
+        }
         tab = StudyTab.valueOf(saved.getString("studyTab", StudyTab.LESSON.name))
         noteScroll = saved.getInt("noteScroll")
         exportOwner = saved.getString("exportNote")

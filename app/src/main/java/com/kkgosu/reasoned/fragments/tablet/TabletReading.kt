@@ -45,7 +45,7 @@ internal fun TabletViews.workspace(): View {
         }
         if (withPaper) tab(if (pdf) "教材" else "题目", !host.answer) { host.showAnswer(false) }
         tools.forEach { (title, view) ->
-            tab(title, study.tab == view && (!withPaper || host.answer)) { study.showTab(view) }
+            tab(title, (study.tab == view || view == StudyTab.LESSON && study.tab == StudyTab.PAGE_LINKS) && (!withPaper || host.answer)) { study.showTab(view) }
         }
     }
     val tabs = tabBar(true)
@@ -55,6 +55,7 @@ internal fun TabletViews.workspace(): View {
         val owner = study.activeOwner
         grow(when {
             owner == null || study.tab == StudyTab.LESSON -> assistant(pdf)
+            study.tab == StudyTab.PAGE_LINKS && pdf -> pageLessons(host.pageNumber)
             else -> notePanel(owner)
         })
     }
@@ -177,6 +178,16 @@ private fun TabletViews.pageControls() = row().apply {
     }.action(title) { host.page(to) }.apply {
         isEnabled = to in 1..pages && !host.sending
         alpha = if (isEnabled) 1f else .36f
+    }
+    if (!host.focus && !host.loading && !host.sending) {
+        val entries = store.index().onPage(n)
+        val dest = {
+            if (entries.size == 1) study.open(StudyPage(Panel.DIRECTORY, item = entries.single().id))
+            else study.showTab(StudyTab.PAGE_LINKS)
+        }
+        if (windowDp < 520 || ctx.resources.configuration.fontScale > 1.25f) {
+            put(icon(R.drawable.pad_ic_chat, "本页讲解", color = leaf, tap = dest), dp(48))
+        } else put(link("本页讲解 " + entries.size, dest), WRAP)
     }
     put(navigate("上一页", R.drawable.pad_ic_left, n - 1), WRAP)
     val pageLabel = host.book.printed(n)?.let { "书页 $it · PDF $n" } ?: "第 $n 页，共 $pages 页"
