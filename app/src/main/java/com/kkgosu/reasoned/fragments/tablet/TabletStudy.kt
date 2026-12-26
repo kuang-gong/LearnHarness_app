@@ -12,25 +12,28 @@ import kotlinx.coroutines.*
 import org.json.JSONArray
 import java.lang.ref.WeakReference
 
-internal enum class StudyTab { LESSON, NOTE, PAGE_LINKS }
+internal enum class StudyTab { LESSON, NOTE, PAGE_LINKS, ASSESSMENT }
 internal enum class Panel(val title: String) {
     NOTES("全部笔记"), DOCUMENT("会话笔记"), SOURCE("回看原文"), PAPER("查看原教材"),
-    DIRECTORY("章节目录"), PASSAGES("核对讲解"), MANAGE("整理目录"), LINKS("本页讲解")
+    DIRECTORY("章节目录"), PASSAGES("核对讲解"), MANAGE("整理目录"), LINKS("本页讲解"),
+    OVERVIEW("学习评估"), DIMENSIONS("分项记录"), OBSERVATION("回看作答"), ASSOCIATE("关联作答"),
+    PRACTICE("本机自练"), COMPARE("对照作答")
 }
 
 // The stack contains identifiers and view positions only. Historical navigation never calls
 // opened(), changes the reading cursor, or replaces the current question and attachment.
 internal class StudyPage(
-    val panel: Panel, val key: String = "", var item: String = "", val ref: Source? = null,
+    val panel: Panel, var key: String = "", var item: String = "", val ref: Source? = null,
     val start: Int = 0, val length: Int = 0,
-    var scroll: Int = 0, var sideScroll: Int = 0, var query: String = "", var filter: Int = 0
+    var scroll: Int = 0, var sideScroll: Int = 0, var query: String = "", var filter: Int = 0,
+    val choices: Bundle = Bundle()
 ) {
     fun state() = Bundle().apply {
         putString("panel", panel.name); putString("key", key); putString("item", item)
         putString("ref", ref?.encode()?.toString())
         putInt("start", start); putInt("length", length)
         putInt("scroll", scroll); putInt("side", sideScroll)
-        putString("query", query); putInt("filter", filter)
+        putString("query", query); putInt("filter", filter); putBundle("choices", choices)
     }
 
     companion object {
@@ -38,7 +41,7 @@ internal class StudyPage(
             b.getString("key").orEmpty(), b.getString("item").orEmpty(),
             b.getString("ref")?.let { Source.read(JSONArray(it)) },
             b.getInt("start"), b.getInt("length"), b.getInt("scroll"), b.getInt("side"),
-            b.getString("query").orEmpty(), b.getInt("filter"))
+            b.getString("query").orEmpty(), b.getInt("filter"), b.getBundle("choices") ?: Bundle())
     }
 }
 
@@ -64,6 +67,9 @@ internal class TabletStudy(val host: TabletFragment) {
         book.prefs.edit().remove("book.pendingIndex").apply()
     }
     var note: NoteEditor? = null
+    var chapter = ""
+    var coverageFilter = 0
+    var assessmentScroll = 0
     var noteScroll = 0
     var noteFocus = false
     var exportOwner: String? = null
@@ -170,6 +176,7 @@ internal class TabletStudy(val host: TabletFragment) {
         message = null
         note = null
         noteScroll = 0
+        chapter = ""; coverageFilter = 0; assessmentScroll = 0
         noteFocus = false
         stack.clear()
         tab = StudyTab.LESSON
@@ -182,6 +189,8 @@ internal class TabletStudy(val host: TabletFragment) {
             out.putBoolean("pendingIndex", true)
         }
         out.putString("studyTab", tab.name)
+        out.putString("chapter", chapter); out.putInt("coverageFilter", coverageFilter)
+        out.putInt("assessmentScroll", assessmentScroll)
         out.putInt("noteScroll", noteScroll)
         out.putString("exportNote", exportOwner)
         out.putInt("panelCount", stack.size)
@@ -194,6 +203,8 @@ internal class TabletStudy(val host: TabletFragment) {
                 ?.takeIf { it.owner == book.ownerFor("book.1") }
         }
         tab = StudyTab.valueOf(saved.getString("studyTab", StudyTab.LESSON.name))
+        chapter = saved.getString("chapter").orEmpty(); coverageFilter = saved.getInt("coverageFilter")
+        assessmentScroll = saved.getInt("assessmentScroll")
         noteScroll = saved.getInt("noteScroll")
         exportOwner = saved.getString("exportNote")
         repeat(saved.getInt("panelCount").coerceIn(0, 24)) { i ->

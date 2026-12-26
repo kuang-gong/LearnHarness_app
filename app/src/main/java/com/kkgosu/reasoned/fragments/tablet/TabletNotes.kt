@@ -393,6 +393,12 @@ internal fun TabletFragment.recoverNote(editor: NoteEditor) {
 internal fun TabletViews.studyPanel(page: StudyPage): View = column().apply {
     inset(pad, 8)
     grow(when (page.panel) {
+        Panel.OVERVIEW -> assessment(page)
+        Panel.DIMENSIONS -> skillPanel(page)
+        Panel.OBSERVATION -> observation(page)
+        Panel.ASSOCIATE -> associate(page, false)
+        Panel.PRACTICE -> associate(page, true)
+        Panel.COMPARE -> compareAttempts(page)
         Panel.DIRECTORY -> directory(page)
         Panel.PASSAGES -> passagesPanel(page)
         Panel.MANAGE -> managePanel(page)

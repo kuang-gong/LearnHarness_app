@@ -128,6 +128,12 @@ private fun TabletViews.header(fresh: Boolean) = row().apply {
         grow(label(studyPage.panel.title, if (narrow) 18 else 22, true))
         if (studyPage.panel == Panel.DIRECTORY && !narrow && host.preview != null)
             put(link("添加小节") { sectionForm(store.index()) }, WRAP)
+        if (studyPage.panel == Panel.DIRECTORY && windowDp >= 450)
+            put(link("本章评估") {
+                val index = store.index()
+                val section = index.lessons.find { it.id == studyPage.item }?.section ?: index.current(host.pageNumber)?.id
+                study.open(StudyPage(Panel.OVERVIEW, section.orEmpty()))
+            }, WRAP)
         put(link("回到当前") { study.close(all = true) }, WRAP)
         return@apply
     }

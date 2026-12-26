@@ -243,6 +243,7 @@ private fun TabletViews.lessonDetail(index: Syllabus, entry: Lesson, page: Study
                 else { study.close(true); if (host.pageNumber != n) host.page(n) }
             }, WRAP)
             space(8)
+            put(link("本节评估") { study.open(StudyPage(Panel.DIMENSIONS, section.id)) }, WRAP)
             put(link("回到目录") {
                 if (study.stack.dropLast(1).lastOrNull()?.panel == Panel.DIRECTORY) study.close()
                 else { page.item = ""; page.scroll = 0; host.render() }

@@ -36,6 +36,7 @@ internal fun TabletViews.workspace(): View {
     // Keep both panes alive when the keyboard resizes a portrait window. Rebuilding the
     // editor here would lose Chinese composition and the active cursor position.
     val tools = mutableListOf((if (pdf) "讲解" else "提示") to StudyTab.LESSON, "笔记" to StudyTab.NOTE)
+    if (pdf) tools += "评估" to StudyTab.ASSESSMENT
     fun tabBar(withPaper: Boolean) = row().apply {
         fun tab(title: String, active: Boolean, pick: () -> Unit) {
             grow(column().apply {
@@ -55,6 +56,7 @@ internal fun TabletViews.workspace(): View {
         val owner = study.activeOwner
         grow(when {
             owner == null || study.tab == StudyTab.LESSON -> assistant(pdf)
+            study.tab == StudyTab.ASSESSMENT && pdf -> assessment()
             study.tab == StudyTab.PAGE_LINKS && pdf -> pageLessons(host.pageNumber)
             else -> notePanel(owner)
         })

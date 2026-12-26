@@ -28,6 +28,10 @@ import com.kkgosu.reasoned.controllers.StudyProbe.Task
 import com.kkgosu.reasoned.fragments.tablet.TabletNotebook
 import com.kkgosu.reasoned.fragments.tablet.notes
 import com.kkgosu.reasoned.fragments.tablet.index
+import com.kkgosu.reasoned.fragments.tablet.Section
+import com.kkgosu.reasoned.fragments.tablet.Skill
+import com.kkgosu.reasoned.fragments.tablet.evidence
+import com.kkgosu.reasoned.fragments.tablet.saveIndex
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -604,6 +608,88 @@ class TabletJourneyTest {
                 ui.click("撤销")
                 ui.click("返回")
                 ui.expect("力的分解")
+            }
+        }
+    }
+
+    private fun ActivityScenario<MainActivity>.checkChoice(prefix: String) = onScreen(prefix) {
+        val box = filterIsInstance<android.widget.CheckBox>().firstOrNull { it.text.startsWith(prefix) }
+            ?: return@onScreen false
+        if (!box.isChecked) box.performClick()
+        box.isChecked
+    }
+
+    @Test fun associateAnAnswerRehearseCompareAndUnlinkOnlyOneSkill() {
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
+        withLocalMaterials { notebook ->
+            ActivityScenario.launch(MainActivity::class.java).use { ui ->
+                ui.click("打开 PDF")
+                dialogAction("使用新教材", "使用教材")
+                ui.expectMaterial("我的教材 · 第 1 页")
+                ui.click("学习首页", viaMenu = true)
+                ui.expect("继续阅读")
+                notebook.save("book.1", notebook.load("book.1").apply {
+                    explanation = "沿斜面分解重力，如何选取正方向？"
+                    turns.add("我先选沿斜面向下为正。" to "看重力在斜面方向的投影。")
+                    turns.add("所以投影为正。" to "正负号判断正确。")
+                    draft = "待核对的问题"
+                })
+                val section = Section("相互作用", "力的分解", 1, 2)
+                notebook.saveIndex(notebook.index().copy(sections = listOf(section)), 2)
+                ui.click("继续阅读")
+                ui.expectDraft("待核对的问题")
+                ui.click("评估")
+                ui.click("力的分解")
+                ui.click("解题应用")
+                ui.expect("尚未验证")
+                ui.click("关联作答")
+                for (word in listOf("我先选", "投影为正")) {
+                    ui.writeField("搜索我的发言", word)
+                    ui.checkChoice("PDF 1")
+                }
+                ui.checkChoice("A   概念理解")
+                ui.recreate()
+                for ((role, query) in listOf("原题" to "分解重力", "收到的帮助" to "看重力", "分项反馈原文" to "判断正确")) {
+                    ui.click("选择$role")
+                    dialogText("搜索老师原文", query)
+                    await("Select $role") {
+                        val root = automation.rootInActiveWindow ?: return@await false
+                        val box = root.findAccessibilityNodeInfosByText("PDF 1").singleOrNull() ?: return@await false
+                        box.isCheckable && box.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    }
+                    dialogAction("选择$role", "确认选择")
+                }
+                ui.checkChoice("解题应用反馈")
+                ui.checkChoice("已核对原文")
+                ui.click("确认关联")
+                ui.expect("作答摘录")
+                val first = notebook.evidence().records.single()
+                assertTrue(first.answers.size == 2 && first.skills == setOf(Skill.A, Skill.C))
+                assertTrue(first.feedbackSkills == setOf(Skill.C) && first.hasHelp)
+                ui.click("核对原题、作答和提示")
+                ui.expect("沿斜面分解重力")
+                ui.click("再练一道")
+                ui.writeField("写下或粘贴", "改为沿斜面向上呢？")
+                ui.writeField("记录这次", "投影为负。")
+                ui.recreate()
+                ui.click("保存本次作答")
+                ui.click("返回")
+                ui.click("对照作答")
+                ui.expect("共 2 次作答")
+                ui.click("查看原作答")
+                ui.expect("沿斜面分解重力")
+                ui.click("解除关联")
+                dialogAction("解除「解题应用」关联", "解除")
+                ui.expect("解题应用")
+                val log = notebook.evidence()
+                assertTrue(log.records.size == 2 && log.find(first.id)!!.skills == setOf(Skill.A))
+                assertTrue(log.find(first.id)!!.help == first.help)
+                assertTrue(log.records.last().ownAnswer == "投影为负。")
+                ui.click("回到当前")
+                ui.click("已关联作答 1 / 1")
+                ui.expect("力的分解")
+                ui.click("讲解")
+                ui.expectDraft("待核对的问题")
             }
         }
     }

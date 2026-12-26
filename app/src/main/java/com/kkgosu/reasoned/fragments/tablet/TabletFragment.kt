@@ -409,6 +409,9 @@ class TabletFragment : AppKitFragment() {
     }
 
     private fun displayPage(result: ProbeMedia.Preview, mode: Task, n: Int) {
+        if (mode == Task.PAGE && n != book.page) {
+            study.chapter = ""; study.assessmentScroll = 0; study.coverageFilter = 0
+        }
         if (preview != null || mode != Task.PAGE) {
             selecting = false
             selectingBox = null
@@ -451,7 +454,7 @@ class TabletFragment : AppKitFragment() {
                 put(label(warning, 16), top = 10)
                 if (previous && mode == Task.PAGE) {
                     val index = book.index()
-                    put(label("将移除 ${index.sections.size} 个小节和 ${index.lessons.size} 条目录记录。", 15, color = muted), top = 7)
+                    put(label("将移除 ${index.sections.size} 个小节、${index.lessons.size} 条目录记录和 ${book.evidence().records.size} 份作答记录。", 15, color = muted), top = 7)
                 }
                 if (saved != null) {
                     put(keep, top = 8)
@@ -549,7 +552,7 @@ class TabletFragment : AppKitFragment() {
         val panel = with(controls()) {
             scrolling(column().apply {
                 inset(22, 8)
-                put(label("将删除导入的教材、题图、平板问答、草稿、章节目录及 ${notes.size - independent} 份会话笔记。清除后无法恢复。"))
+                put(label("将删除导入的教材、题图、平板问答、草稿、章节目录、作答记录及 ${notes.size - independent} 份会话笔记。清除后无法恢复。"))
                 if (independent > 0) put(include, top = 8)
                 put(label("保留模型配置、显示偏好和原有课程。", 15, color = muted), top = 10)
             })
