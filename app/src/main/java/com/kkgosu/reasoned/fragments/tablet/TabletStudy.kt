@@ -1,0 +1,233 @@
+package com.kkgosu.reasoned.fragments.tablet
+
+import android.os.Bundle
+import android.text.Selection
+import android.view.View
+import android.view.inputmethod.BaseInputConnection
+import android.widget.EditText
+import android.widget.TextView
+import com.kkgosu.reasoned.controllers.StudyProbe.Task
+import com.kkgosu.reasoned.storage.ProbeMedia
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import java.lang.ref.WeakReference
+
+internal enum class StudyTab { LESSON, NOTE }
+internal enum class Panel(val title: String) {
+    NOTES("全部笔记"), DOCUMENT("会话笔记"), SOURCE("回看原文"), PAPER("查看原教材")
+}
+
+// The stack contains identifiers and view positions only. Historical navigation never calls
+// opened(), changes the reading cursor, or replaces the current question and attachment.
+internal class StudyPage(
+    val panel: Panel, val key: String = "", val item: String = "", val ref: Source? = null,
+    val start: Int = 0, val length: Int = 0,
+    var scroll: Int = 0, var sideScroll: Int = 0, var query: String = "", var filter: Int = 0
+) {
+    fun state() = Bundle().apply {
+        putString("panel", panel.name); putString("key", key); putString("item", item)
+        putString("ref", ref?.encode()?.toString())
+        putInt("start", start); putInt("length", length)
+        putInt("scroll", scroll); putInt("side", sideScroll)
+        putString("query", query); putInt("filter", filter)
+    }
+
+    companion object {
+        fun restore(b: Bundle) = StudyPage(Panel.valueOf(b.getString("panel").orEmpty()),
+            b.getString("key").orEmpty(), b.getString("item").orEmpty(),
+            b.getString("ref")?.let { Source.read(JSONArray(it)) },
+            b.getInt("start"), b.getInt("length"), b.getInt("scroll"), b.getInt("side"),
+            b.getString("query").orEmpty(), b.getInt("filter"))
+    }
+}
+
+internal class TabletStudy(val host: TabletFragment) {
+    private val book get() = host.book
+    val stack = mutableListOf<StudyPage>()
+    val page get() = stack.lastOrNull()
+    var tab = StudyTab.LESSON
+    var note: NoteEditor? = null
+    var noteScroll = 0
+    var noteFocus = false
+    var exportOwner: String? = null
+    var exportDraft: StudyNote? = null
+    var historyImage: ProbeMedia.Preview? = null
+    var imageError = false
+    var message: View? = null
+    private var imageJob: Job? = null
+    private var noteFocusView: WeakReference<EditText>? = null
+    val activeOwner: String? get() = if (page?.panel == Panel.DOCUMENT) page?.key else book.ownerFor(host.currentId)
+
+    fun rememberEditor(view: EditText) { noteFocusView = WeakReference(view) }
+
+    fun showTab(next: StudyTab, openRight: Boolean = true) {
+        if (host.loading || host.sending || host.selecting || !finishEdits()) return
+        tab = next
+        host.focus = false
+        host.showAnswer(openRight)
+    }
+
+    fun open(next: StudyPage) {
+        if (host.sending || host.loading || !finishEdits()) return
+        host.saveDraft()
+        host.hideKeyboard()
+        if (stack.size >= 24) stack.removeAt(0)
+        stack.add(next)
+        reload()
+    }
+
+    fun close(all: Boolean = false) {
+        if (!finishEdits()) return
+        host.hideKeyboard()
+        if (all) stack.clear() else if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+        reload()
+    }
+
+    fun reload() {
+        imageJob?.cancel()
+        historyImage = null
+        imageError = false
+        val current = page
+        if (current?.panel == Panel.PAPER) {
+            val owner = book.ownerFor("book.1")
+            val file = book.file(Task.PAGE)
+            val n = current.item.toIntOrNull()
+            val media = ProbeMedia(host.activity.application as com.kkgosu.reasoned.ReasonedApplication)
+            imageJob = host.scope.launch {
+                try {
+                    require(file != null && owner == current.key && n != null && n > 0)
+                    historyImage = withContext(Dispatchers.IO) { media.tabletPage(Task.PAGE, file, n) }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { imageError = true }
+                if (page === current) host.render()
+            }
+        }
+        host.render()
+    }
+
+    fun paper(n: Int) {
+        val owner = book.ownerFor("book.1") ?: return
+        open(StudyPage(Panel.PAPER, owner, n.toString()))
+    }
+
+    fun original(ref: Source, start: Int = 0, length: Int = 0) {
+        if (book.resolve(ref) == null) { host.toast("原消息已不可用"); return }
+        open(StudyPage(Panel.SOURCE, ref = ref, start = start, length = length))
+    }
+
+    fun shortcut(): Boolean {
+        if (host.sending || host.loading || host.selecting || host.drawer) return false
+        val input = host.activity.currentFocus as? EditText
+        if (input != null && BaseInputConnection.getComposingSpanStart(input.text) != -1) return false
+        if (page != null && page?.panel != Panel.DOCUMENT) return false
+        if (activeOwner == null) return false
+        if (tab == StudyTab.NOTE || page?.panel == Panel.DOCUMENT) {
+            noteFocusView?.get()?.let { edit ->
+                if (!edit.hasFocus()) edit.requestFocus()
+                edit.bringPointIntoView(Selection.getSelectionEnd(edit.text).coerceAtLeast(0))
+            }
+        } else {
+            noteFocus = true
+            showTab(StudyTab.NOTE)
+        }
+        return true
+    }
+
+    fun finishEdits(): Boolean {
+        val editor = note ?: return true
+        if (editor.saveNow()) return true
+        host.recoverNote(editor)
+        return false
+    }
+
+    fun reset() {
+        imageJob?.cancel()
+        historyImage = null
+        message = null
+        note = null
+        noteScroll = 0
+        noteFocus = false
+        stack.clear()
+        tab = StudyTab.LESSON
+    }
+
+    fun save(out: Bundle) {
+        note?.saveNow()
+        out.putString("studyTab", tab.name)
+        out.putInt("noteScroll", noteScroll)
+        out.putString("exportNote", exportOwner)
+        out.putInt("panelCount", stack.size)
+        stack.forEachIndexed { i, v -> out.putBundle("panel$i", v.state()) }
+    }
+
+    fun restore(saved: Bundle) {
+        tab = StudyTab.valueOf(saved.getString("studyTab", StudyTab.LESSON.name))
+        noteScroll = saved.getInt("noteScroll")
+        exportOwner = saved.getString("exportNote")
+        repeat(saved.getInt("panelCount").coerceIn(0, 24)) { i ->
+            saved.getBundle("panel$i")?.let { stack += StudyPage.restore(it) }
+        }
+    }
+}
+
+/** Typing never blocks on a disk write. Wait for the last queued write before leaving so a
+ * stale Activity cannot write past a replacement or silently clobber another window. */
+internal class NoteEditor(private val host: TabletFragment, initial: StudyNote) {
+    private val store = host.book
+    private var pending: Job? = null
+    private var base = initial
+    var value = initial
+        private set
+    var error: Exception? = null
+        private set
+    var status: TextView? = null
+    val dirty get() = value != base
+
+    private val gate = Any()
+    private var disk = initial
+    @Volatile private var sequence = 0L
+
+    private fun persist(next: StudyNote, ticket: Long): StudyNote = synchronized(gate) {
+        if (ticket != sequence) return@synchronized disk
+        val edit = next.copy(revision = disk.revision, modified = disk.modified)
+        if (edit == disk) disk else store.writeNote(edit).also { disk = it }
+    }
+
+    fun update(next: StudyNote) {
+        value = next
+        val ticket = ++sequence
+        pending?.cancel()
+        status?.text = "正在保存…"
+        pending = host.scope.launch {
+            delay(500)
+            try {
+                val saved = withContext(Dispatchers.IO) { persist(next, ticket) }
+                accept(saved)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                error = e
+                status?.text = "未保存 · 点击处理"
+            }
+        }
+    }
+
+    private fun accept(saved: StudyNote) {
+        base = saved
+        value = saved
+        error = null
+        status?.text = if (saved.empty) "未写入内容" else "已保存到本机"
+    }
+
+    fun saveNow(): Boolean {
+        pending?.cancel()
+        pending = null
+        return try {
+            accept(persist(value, ++sequence))
+            true
+        } catch (e: Exception) {
+            error = e
+            status?.text = "未保存 · 点击处理"
+            false
+        }
+    }
+}

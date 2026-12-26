@@ -20,6 +20,7 @@ private fun View.editingWithKeyboard() = findFocus() is EditText &&
 
 internal fun TabletFragment.startSelection() {
     if (screen != BOOK || preview == null || loading || sending) return
+    if (!study.finishEdits()) return
     selectingBox = selection?.let { RectF(it) }
     selecting = true
     showAnswer(false)
@@ -34,15 +35,28 @@ internal fun TabletViews.workspace(): View {
 
     // Keep both panes alive when the keyboard resizes a portrait window. Rebuilding the
     // editor here would lose Chinese composition and the active cursor position.
-    val answer = if (host.selecting) selectionGuide() else assistant(pdf)
-    val tabs = row().apply {
-        grow(button(if (pdf) "教材" else "题目", !host.answer) {
-            host.showAnswer(false)
-        }.apply { isSelected = !host.answer })
-        space(10)
-        grow(button(if (pdf) "讲解" else "提示", host.answer) {
-            host.showAnswer(true)
-        }.apply { isSelected = host.answer })
+    val tools = mutableListOf((if (pdf) "讲解" else "提示") to StudyTab.LESSON, "笔记" to StudyTab.NOTE)
+    fun tabBar(withPaper: Boolean) = row().apply {
+        fun tab(title: String, active: Boolean, pick: () -> Unit) {
+            grow(column().apply {
+                put(label(title, 16, active, if (active) leaf else muted).apply { gravity = Gravity.CENTER }, h = dp(46))
+                put(View(ctx).apply { setBackgroundColor(if (active) leaf else line) }, h = dp(2))
+            }.action(title, tap = pick).apply { isSelected = active })
+        }
+        if (withPaper) tab(if (pdf) "教材" else "题目", !host.answer) { host.showAnswer(false) }
+        tools.forEach { (title, view) ->
+            tab(title, study.tab == view && (!withPaper || host.answer)) { study.showTab(view) }
+        }
+    }
+    val tabs = tabBar(true)
+    val other = tabBar(false)
+    val answer = if (host.selecting) selectionGuide() else column().apply {
+        put(other)
+        val owner = study.activeOwner
+        grow(when {
+            owner == null || study.tab == StudyTab.LESSON -> assistant(pdf)
+            else -> notePanel(owner)
+        })
     }
     val gap = View(ctx)
     val panes = if (wide) row().apply {
@@ -70,6 +84,7 @@ internal fun TabletViews.workspace(): View {
             val single = narrow || compact
             val showAnswer = host.answer || (compact && typing)
             tabs.visibility = if (single && !(compact && typing)) VISIBLE else GONE
+            other.visibility = if (single) GONE else VISIBLE
             paper.visibility = if (single && showAnswer) GONE else VISIBLE
             answer.visibility = if (single && !showAnswer) GONE else VISIBLE
             gap.visibility = if (single) GONE else VISIBLE
@@ -172,7 +187,9 @@ private fun TabletViews.pageControls() = row().apply {
 }
 
 internal fun TabletViews.transcript(body: LinearLayout) = with(body) {
-    for ((question, response) in host.thread.turns) {
+    val sources = store.passages(host.currentId, host.thread).filter { it.source.part == Part.REPLY }
+    for ((i, pair) in host.thread.turns.withIndex()) {
+        val (question, response) = pair
         put(row().apply {
             gravity = Gravity.END
             put(label(question, textSize).apply {
@@ -181,10 +198,9 @@ internal fun TabletViews.transcript(body: LinearLayout) = with(body) {
                 setTextIsSelectable(true)
             }, WRAP)
         }, top = 15)
-        put(label(response, textSize).apply {
-            setTextIsSelectable(true)
-            setLineSpacing(0f, 1.3f)
-        }, top = 15)
+        val source = sources.getOrNull(i)?.source
+        put(readable(response, source), top = 15)
+        if (source != null && !host.sending) put(link("摘录整段") { host.clip(source, response, 0) }, WRAP)
     }
     if (host.sending) put(label("正在等待回复…", 15, color = muted).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -210,10 +226,9 @@ private fun TabletViews.assistant(pdf: Boolean): View {
     if (ready && pdf) {
         val explanation = host.thread.explanation
         if (explanation.isNotBlank()) {
-            body.put(label(explanation, textSize).apply {
-                setTextIsSelectable(true)
-                setLineSpacing(0f, 1.24f)
-            }, top = 8)
+            val source = store.passages(host.currentId, host.thread).firstOrNull { it.source.part == Part.EXPLANATION }?.source
+            body.put(readable(explanation, source), top = 8)
+            if (source != null && !host.sending) body.put(link("摘录整段") { host.clip(source, explanation, 0) }, WRAP)
         } else if (host.thread.turns.isEmpty()) {
             val notice = when {
                 host.selection != null -> "只发送框选图片和问题，不附带整页或历史问答。"
@@ -287,10 +302,12 @@ private fun TabletViews.hintSteps(body: LinearLayout, actions: LinearLayout, lev
                 grow(label(names[step], 16, true, if (active) leaf else ink))
                 put(label(state, 14, color = if (active) leaf else muted), WRAP)
             })
-            if (active) put(label(hint.orEmpty(), textSize).apply {
-                setTextIsSelectable(true)
-                setLineSpacing(0f, 1.25f)
-            }, top = 10)
+            if (active) {
+                val source = store.passages("photo.current", host.thread).filter { it.source.part == Part.HINT }
+                    .getOrNull(step - 1)?.source
+                put(readable(hint.orEmpty(), source), top = 10)
+                if (source != null) put(link("摘录整段") { host.clip(source, hint.orEmpty(), 0) }, WRAP)
+            }
         }
         if (canOpen) group.action(state + names[step], soft) { host.hint(step) }
         else group.background = shape(if (active) tone("#EAF6F0", "#223D33") else soft, 14)

@@ -40,6 +40,14 @@ class MainActivity : FragmentStackActivity() {
     private var drawerLoad: Job? = null
     private var sessionDialog: AlertDialog? = null
 
+    override fun onKeyShortcut(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_N && event.hasModifiers(
+                android.view.KeyEvent.META_CTRL_ON or android.view.KeyEvent.META_SHIFT_ON) &&
+            fragmentManager.fragments.filterIsInstance<TabletFragment>()
+                .any { it.isVisible && it.study.shortcut() }) return true
+        return super.onKeyShortcut(keyCode, event)
+    }
+
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         // Preserve the tablet resource qualifier in a narrow split, including shared pages

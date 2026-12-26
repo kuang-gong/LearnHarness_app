@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kkgosu.reasoned.controllers.StudyProbe.Task
 import com.kkgosu.reasoned.fragments.tablet.TabletNotebook
+import com.kkgosu.reasoned.fragments.tablet.notes
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -465,6 +466,74 @@ class TabletJourneyTest {
                 ui.expectMaterial("我的教材 · 第 1 页")
                 ui.expectDraft("第一页的问题")
             }
+        }
+    }
+
+    private fun ActivityScenario<MainActivity>.writeField(prompt: String, value: String) = onScreen(prompt) {
+        val control = filterIsInstance<EditText>().firstOrNull { it.hint?.contains(prompt) == true }
+            ?: return@onScreen false
+        control.setText(value)
+        true
+    }
+
+    @Test fun clipEditAndRecoverANoteFromAnotherPageWithoutSending() {
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
+        withLocalMaterials { notebook ->
+            notebook.clear(true)
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { ui ->
+                    ui.click("打开 PDF")
+                    dialogAction("使用新教材", "使用教材")
+                    ui.expectMaterial("我的教材 · 第 1 页")
+                    ui.click("学习首页", viaMenu = true)
+                    ui.expect("继续阅读")
+                    notebook.save("book.1", notebook.load("book.1").apply {
+                        explanation = "先画受力图，再确定正方向。"
+                        draft = "我还没有发送的问题"
+                    })
+                    ui.click("继续阅读")
+                    ui.expectDraft("我还没有发送的问题")
+                    ui.click("摘录整段")
+                    ui.click("撤销")
+                    await("Only the clipping was removed") { notebook.notes().isEmpty() }
+                    ui.click("摘录整段")
+                    ui.click("查看")
+                    ui.writeField("笔记标题", "力的分解")
+                    ui.writeField("写下你的想法", "以后先画图")
+                    await("Auto-save local note") { notebook.notes().singleOrNull()?.body == "以后先画图" }
+                    ui.recreate()
+                    ui.onScreen("Note restored") { filterIsInstance<EditText>().any { it.text.toString() == "以后先画图" } }
+                    ui.click("讲解")
+                    ui.expectDraft("我还没有发送的问题")
+                    ui.expectMaterial("我的教材 · 第 1 页")
+                    ui.click("下一页")
+                    ui.expectMaterial("我的教材 · 第 2 页")
+                    ui.click("笔记")
+                    ui.click("PDF 1 · 本页讲解  ·  回到原文")
+                    ui.expect("先画受力图，再确定正方向。")
+                    ui.click("查看教材   ·   PDF 1")
+                    ui.expect("当前阅读位置未改变")
+                    ui.click("回到当前")
+                    assertTrue(notebook.page == 2)
+                    ui.click("查看全部笔记")
+                    ui.writeField("搜索标题", "先画图")
+                    ui.click("力的分解")
+                    ui.onScreen("Search found the note") {
+                        filterIsInstance<EditText>().any { it.text.toString() == "以后先画图" }
+                    }
+                    ui.click("回到当前")
+                    ui.click("打开 PDF")
+                    dialogAction("使用新教材", "替换并保留笔记")
+                    ui.expectMaterial("我的教材 · 第 1 页")
+                    assertTrue(notebook.notes().single().independent)
+                    ui.click("学习首页", viaMenu = true)
+                    ui.click("最近对话", viaMenu = true)
+                    ui.click("全部笔记")
+                    ui.click("独立笔记")
+                    ui.click("力的分解")
+                    ui.expect("原文不可用")
+                }
+            } finally { notebook.clear(true) }
         }
     }
 }

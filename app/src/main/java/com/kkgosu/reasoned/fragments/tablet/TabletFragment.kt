@@ -48,7 +48,9 @@ class TabletFragment : AppKitFragment() {
     internal var sending = false
     internal var loading = false
     private lateinit var picker: TabletPicker
-    private lateinit var scope: CoroutineScope
+    internal lateinit var scope: CoroutineScope
+    internal lateinit var study: TabletStudy
+    internal fun rootFrame() = root?.getChildAt(0) as? android.widget.FrameLayout
     private var root: FragmentRootLinearLayout? = null
     private var dialog: AlertDialog? = null
     private var attachments: PopupWindow? = null
@@ -75,7 +77,8 @@ class TabletFragment : AppKitFragment() {
         private set
     internal var textOnly = false
         private set
-    private var currentId = ""
+    internal var currentId = ""
+        private set
 
     internal val dark: Boolean get() = book.prefs.getBoolean("dark",
         resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
@@ -90,9 +93,11 @@ class TabletFragment : AppKitFragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, saved: Bundle?): View {
         book = TabletNotebook(inflater.context)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        study = TabletStudy(this)
         picker = TabletPicker(this, ::importFile) { toast(getString(it)) }
         picker.restore(saved)
         if (saved != null) {
+            study.restore(saved)
             screen = Screen.valueOf(saved.getString("tab", HOME.name))
             collapsed = saved.getBoolean("rail")
             historyQuery = saved.getString("search", "")
@@ -118,6 +123,7 @@ class TabletFragment : AppKitFragment() {
         root = view
         if (isReading()) preparePage(if (screen == BOOK) book.page else 1)
         else render()
+        if (study.page?.panel == Panel.PAPER) study.reload()
         return view
     }
 
@@ -147,7 +153,7 @@ class TabletFragment : AppKitFragment() {
         textOnly = region != null && selection == null
     }
 
-    private fun saveDraft() {
+    internal fun saveDraft() {
         if (currentId.isNotEmpty() && ::book.isInitialized) book.draft(currentId, thread.draft)
     }
 
@@ -166,6 +172,7 @@ class TabletFragment : AppKitFragment() {
         out.putString("chat", chat)
         out.putStringArrayList("trail", ArrayList(trail))
         picker.save(out)
+        study.save(out)
     }
 
     internal fun controls() = with(resources.configuration) {
@@ -181,16 +188,17 @@ class TabletFragment : AppKitFragment() {
         frame.setBackgroundColor(ui.bg)
         frame.setStatusBarColor(ui.bg)
         frame.setNavigationBarColor(ui.bg)
+        study.message = null
         frame.removeAllViews()
         frame.addView(ui.build(), LinearLayout.LayoutParams(-1, -1))
-        val handle = screen != HOME || drawer || focus || sending || trail.isNotEmpty()
+        val handle = study.page != null || screen != HOME || drawer || focus || sending || trail.isNotEmpty()
         if (handle != backRegistered) {
             if (handle) addBackCallback(onBack) else removeBackCallback(onBack)
             backRegistered = handle
         }
     }
 
-    private fun hideKeyboard() {
+    internal fun hideKeyboard() {
         val frame = root ?: return
         activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(frame.windowToken, 0)
     }
@@ -211,12 +219,13 @@ class TabletFragment : AppKitFragment() {
 
     internal fun openBookPage(n: Int) {
         if (n <= 0 || loading || sending) return
-        if (screen == BOOK) { if (drawer) toggleMenu(); page(n); return }
+        if (screen == BOOK && study.page == null) { if (drawer) toggleMenu(); page(n); return }
         go(BOOK, requestedPage = n)
     }
 
     internal fun go(next: Screen, conversation: String = "", push: Boolean = true, requestedPage: Int? = null) {
         if (sending || loading) { toast("请等待当前操作完成，或先将其停止。"); return }
+        if (!study.finishEdits()) return
         saveDraft()
         hideKeyboard()
         if (drawer) { drawer = false; render() }
@@ -232,6 +241,7 @@ class TabletFragment : AppKitFragment() {
         answer = false
         selecting = false
         selectingBox = null
+        study.reset()
         screen = next
         chat = conversation
         collapsed = isReading()
@@ -244,10 +254,12 @@ class TabletFragment : AppKitFragment() {
     internal fun back() {
         when {
             drawer -> toggleMenu()
+            study.page != null -> study.close()
             sending -> stopRequest()
             loading -> { prepare?.cancel(); loading = false; go(HOME) }
             selecting -> { selecting = false; selectingBox = null; render() }
             focus -> toggleFocus()
+            study.tab != StudyTab.LESSON -> study.showTab(StudyTab.LESSON)
             trail.isNotEmpty() -> {
                 val parts = trail.removeAt(trail.lastIndex).split('|')
                 go(Screen.valueOf(parts[0]), parts[1], push = false)
@@ -266,7 +278,7 @@ class TabletFragment : AppKitFragment() {
         render()
     }
 
-    internal fun toggleFocus() { focus = !focus; render() }
+    internal fun toggleFocus() { if (study.finishEdits()) { focus = !focus; render() } }
     internal fun showAnswer(value: Boolean) { answer = value; hideKeyboard(); render() }
     internal fun toggleTheme() {
         book.prefs.edit().putBoolean("dark", !dark).apply()
@@ -281,6 +293,7 @@ class TabletFragment : AppKitFragment() {
 
     internal fun page(n: Int) {
         if (sending || loading || selecting || n !in 1..pageCount || n == pageNumber) return
+        if (!study.finishEdits()) return
         saveDraft()
         preparePage(n)
     }
@@ -294,6 +307,7 @@ class TabletFragment : AppKitFragment() {
         selecting = false
         selectingBox = null
         focus = false
+        study.tab = StudyTab.LESSON
         answer = true
         saveDraft()
         render()
@@ -314,16 +328,16 @@ class TabletFragment : AppKitFragment() {
         attachments = controls().attachments(anchor)
     }
     internal fun pick(pdf: Boolean) {
-        if (!sending && !loading) {
+        if (!sending && !loading && study.finishEdits()) {
             saveDraft()
             picker.pick(if (pdf) Task.PAGE else Task.HINT)
         }
     }
-    internal fun camera() { if (!sending && !loading) picker.takePhoto() }
+    internal fun camera() { if (!sending && !loading && study.finishEdits()) picker.takePhoto() }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        picker.result(requestCode, resultCode, data)
+        if (!exportResult(requestCode, resultCode, data)) picker.result(requestCode, resultCode, data)
     }
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
@@ -407,10 +421,23 @@ class TabletFragment : AppKitFragment() {
 
     private fun previewImport(file: File, name: String?, mode: Task, result: ProbeMedia.Preview) {
         val material = if (mode == Task.PAGE) "教材" else "题图"
-        val previous = book.file(mode) != null
+        val old = book.file(mode)
+        val previous = old != null
         val carry = if (screen == HOME || screen == CHAT) thread.draft else ""
-        val warning = if (previous) "替换后会删除旧${material}副本及关联的问答和草稿，原文件不受影响。"
+        val destination = if (mode == Task.PAGE) BOOK else PHOTO
+        val owner = book.ownerFor(if (mode == Task.PAGE) "book.1" else "photo.current")
+        val saved = owner?.let { book.readNote(it) }
+        val prefix = if (mode == Task.PAGE) "book." else "photo."
+        val keys = book.prefs.all.keys.filter { it.startsWith(prefix) }
+        val turns = keys.filter { it.endsWith(".turns") }.sumOf { book.load(it.removeSuffix(".turns")).turns.size }
+        val drafts = keys.count { it.endsWith(".draft") }
+        val warning = if (previous) "旧$material   ·   ${book.name(mode) ?: "本机副本"}\n" +
+            "将移除旧副本、$turns 轮问答和 $drafts 条草稿。原文件不受影响。"
             else "将${material}保存在本机，不会自动发送。"
+        val keep = android.widget.CheckBox(activity).apply {
+            text = "保留为独立笔记"; isChecked = true; setTextColor(controls().ink)
+            minimumHeight = controls().dp(48)
+        }
         val panel = with(controls()) {
             scrolling(column().apply {
                 inset(22, 10)
@@ -418,32 +445,54 @@ class TabletFragment : AppKitFragment() {
                     contentDescription = "新${material}预览"
                     setImageBitmap(result.bitmap)
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                }, h = dp(160))
+                }, h = dp(if (saved == null) 160 else 112))
                 if (!name.isNullOrBlank()) put(label(name, 15, true), top = 10)
                 put(label(warning, 16), top = 10)
+                if (saved != null) {
+                    put(keep, top = 8)
+                    put(label("1 份笔记 · ${saved.quotes.size} 段摘录。保留文字和来源说明，原文入口将失效。", 15, color = muted))
+                    put(link("先导出笔记，稍后再选择文件") { exportNote(saved) })
+                }
                 if (carry.isNotBlank()) put(label("将带入当前未发送的问题。", 15, color = leaf), top = 8)
             })
         }
-        showDialog(dialogBuilder().setTitle("使用新$material").setView(panel)
-            .setNegativeButton("取消") { _, _ -> file.delete(); restoreAfterImport() }
-            .setOnCancelListener { file.delete(); if (isResumed) restoreAfterImport() }
-            .setPositiveButton("使用$material") { _, _ ->
-                saveDraft()
-                val destination = if (mode == Task.PAGE) BOOK else PHOTO
-                if (screen != destination) pushCurrent()
-                book.replace(mode, file, name)
-                screen = destination
-                if (carry.isNotBlank()) {
-                    book.draft(if (mode == Task.PAGE) "book.1" else "photo.current", carry)
-                    book.draft("new", "")
-                }
-                collapsed = true
-                answer = carry.isNotBlank()
-                focus = false
-                selecting = false
-                selectingBox = null
-                displayPage(result, mode, 1)
+        fun abort() { file.delete(); if (isResumed) restoreAfterImport() }
+        fun accept() {
+            if (!study.finishEdits()) { abort(); return }
+            saveDraft()
+            try {
+                book.replace(mode, file, name, keep.isChecked, saved?.revision.orEmpty(), old?.name.orEmpty())
+            } catch (e: Exception) {
+                abort()
+                toast(if (e is ChangedRecord) "材料或笔记已有更新，请重新核对。" else "保存未完成，已停止替换。")
+                return
+            }
+            if (screen != destination) pushCurrent()
+            study.reset()
+            screen = destination
+            if (carry.isNotBlank()) {
+                book.draft(if (mode == Task.PAGE) "book.1" else "photo.current", carry)
+                book.draft("new", "")
+            }
+            collapsed = true
+            answer = carry.isNotBlank()
+            focus = false
+            selecting = false
+            selectingBox = null
+            displayPage(result, mode, 1)
+        }
+        val prompt = showDialog(dialogBuilder().setTitle("使用新$material").setView(panel)
+            .setNegativeButton("取消") { _, _ -> abort() }
+            .setOnCancelListener { abort() }
+            .setPositiveButton(if (saved == null) "使用$material" else "替换并保留笔记") { d, _ ->
+                d.dismiss()
+                if (saved == null || keep.isChecked) accept()
+                else confirm("替换并删除笔记？", "将同时删除 1 份笔记和 ${saved.quotes.size} 段摘录，无法恢复。",
+                    "确认删除", cancel = ::abort) { accept() }
             })
+        keep.setOnCheckedChangeListener { _, checked ->
+            prompt.getButton(AlertDialog.BUTTON_POSITIVE).text = if (checked) "替换并保留笔记" else "替换并删除笔记"
+        }
     }
 
     internal fun dialogBuilder() = AlertDialog.Builder(activity, if (dark)
@@ -485,16 +534,32 @@ class TabletFragment : AppKitFragment() {
         }
     }
     internal fun clear() {
-        confirm("清除这台平板的学习记录？",
-            "将删除导入的教材、题图、平板问答和草稿。清除后无法在应用内恢复。\n\n保留模型配置、显示偏好和原有课程。",
-            "确认清除") {
-            currentId = ""
-            historyQuery = ""
-            historyScroll = 0
-            historyFilter = 0
-            book.clear()
-            go(HOME)
+        val notes = book.notes()
+        val independent = notes.count { it.independent }
+        val include = android.widget.CheckBox(activity).apply {
+            text = "同时删除 $independent 份独立笔记"
+            setTextColor(controls().ink)
+            minimumHeight = controls().dp(48)
         }
+        val panel = with(controls()) {
+            scrolling(column().apply {
+                inset(22, 8)
+                put(label("将删除导入的教材、题图、平板问答、草稿及 ${notes.size - independent} 份会话笔记。清除后无法恢复。"))
+                if (independent > 0) put(include, top = 8)
+                put(label("保留模型配置、显示偏好和原有课程。", 15, color = muted), top = 10)
+            })
+        }
+        showDialog(dialogBuilder().setTitle("清除这台平板的学习记录？").setView(panel)
+            .setNegativeButton("取消", null).setPositiveButton("确认清除") { _, _ ->
+                try { book.clear(include.isChecked) }
+                catch (_: Exception) { toast("未能清除，请检查存储空间"); return@setPositiveButton }
+                currentId = ""
+                historyQuery = ""
+                historyScroll = 0
+                historyFilter = 0
+                study.reset()
+                go(HOME)
+            })
     }
 
     internal fun hint(value: Int) {
@@ -505,7 +570,9 @@ class TabletFragment : AppKitFragment() {
         }
         if (value == 0 && hintLevel == 3) {
             confirm("重新练习这道题？", "将清除已获取的三级提示，保留题图和问答。再次获取可能产生费用。", "重新练习") {
-                book.prefs.edit().remove("photo.hint.1").remove("photo.hint.2").remove("photo.hint.3").apply()
+                book.prefs.edit().also { edit ->
+                    for (step in 1..3) edit.remove("photo.hint.$step").remove("photo.hintStamp.$step")
+                }.apply()
                 hintLevel = 0
                 render()
             }
@@ -596,10 +663,12 @@ class TabletFragment : AppKitFragment() {
                     val reply = remote.ask(app, question)
                     ensureActive()
                     if (hint != null) {
-                        book.prefs.edit().putString("photo.hint.$hint", reply).apply()
+                        book.prefs.edit().putString("photo.hint.$hint", reply)
+                            .putString("photo.hintStamp.$hint", Stamp().encode().toString()).apply()
                         hintLevel = hint
                     } else if (explain) {
                         thread.explanation = reply
+                        thread.explained = Stamp()
                     } else {
                         if (screen == HOME || screen == CHAT) {
                             pushCurrent()
@@ -661,6 +730,7 @@ class TabletFragment : AppKitFragment() {
     }
 
     override fun onHidden() {
+        study.note?.saveNow()
         saveDraft()
         connection?.cancel()
         if (sending) stopRequest()
@@ -676,6 +746,7 @@ class TabletFragment : AppKitFragment() {
     }
 
     override fun onStop() {
+        study.note?.saveNow()
         saveDraft()
         if (sending) stopRequest()
         if (loading && preparingRegion) {
@@ -695,6 +766,7 @@ class TabletFragment : AppKitFragment() {
         attachments = null
         dialog?.takeIf { it.isShowing }?.cancel()
         dialog = null
+        study.note?.saveNow()
         scope.cancel()
         preview = null
         root = null

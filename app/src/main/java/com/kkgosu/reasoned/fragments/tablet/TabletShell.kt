@@ -21,7 +21,11 @@ internal fun TabletViews.build(): View = FrameLayout(ctx).apply {
     main.put(desk, 0, MATCH, 1f)
     val fresh = screen == HOME && host.book.lastMaterial() == null && host.book.recent().isEmpty()
     desk.put(header(fresh))
-    if (reading) desk.grow(workspace()) else if (screen == HISTORY) desk.grow(history()) else {
+    val studyPage = study.page
+    if (studyPage != null) desk.grow(studyPanel(studyPage))
+    else if (screen == TALK && study.tab == StudyTab.NOTE) {
+        desk.grow(column().apply { inset(pad, 8); grow(notePanel(host.currentId)) })
+    } else if (reading) desk.grow(workspace()) else if (screen == HISTORY) desk.grow(history()) else {
         val body = column().apply {
             inset(pad, 8)
             when (screen) {
@@ -88,7 +92,7 @@ private fun TabletViews.sidebar(compact: Boolean): View {
             put(item(icon, target)); space(4)
         }
         val recent = if (compact) emptyList() else host.recent(limit = 3)
-        if (recent.isNotEmpty()) {
+        if (recent.isNotEmpty() || (!compact && store.prefs.all.keys.any { it.startsWith(NOTE_KEY) })) {
             space(11); divider(); space(5)
             put(row().apply {
                 inset(11, 4)
@@ -119,9 +123,22 @@ private fun TabletViews.header(fresh: Boolean) = row().apply {
         if (!wide) "打开菜单" else if (rail) "展开侧栏" else "收起侧栏") { host.toggleMenu() }, dp(48))
     if (screen != HOME) put(icon(R.drawable.pad_ic_left, "返回") { host.back() }, dp(48))
     if (!narrow) space(9)
+    val studyPage = study.page
+    if (studyPage != null) {
+        grow(label(studyPage.panel.title, if (narrow) 18 else 22, true))
+        put(link("回到当前") { study.close(all = true) }, WRAP)
+        return@apply
+    }
     val welcome = screen == HOME && !fresh && !narrow
     grow(label(if (welcome) "今天想学什么？" else screen.title,
         if (windowDp < 420) 17 else if (narrow) 20 else if (welcome) 29 else 23, true))
+    if (screen == HISTORY) put(link("全部笔记") { study.open(StudyPage(Panel.NOTES)) }, WRAP)
+    if (screen == TALK) {
+        val note = study.tab == StudyTab.NOTE
+        put(link(if (note) "返回对话" else "会话笔记") {
+            study.showTab(if (note) StudyTab.LESSON else StudyTab.NOTE)
+        }, WRAP)
+    }
     if (screen == HOME) {
         val state = if (host.target == null) "未配置" else "已配置"
         val color = if (host.target == null) muted else leaf
