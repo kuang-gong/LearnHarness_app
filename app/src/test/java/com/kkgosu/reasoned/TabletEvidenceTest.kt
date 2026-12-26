@@ -64,6 +64,17 @@ class TabletEvidenceTest {
         assertThrows(IllegalArgumentException::class.java) { log.replace(record.copy(answers = listOf(response.copy(text = "不知道")))) }
     }
 
+    @Test fun missingQuestionIsNotInferredAndNonAnswersNeverInflateLocalPractice() {
+        assertEquals("未关联原题", record.title)
+        val blank = Attempt(s.id, setOf(Skill.A), PersonalMark.NONE, ownQuestion = "方向？", ownAnswer = "我不知道。")
+        assertFalse(blank.eligible(texts::get))
+        assertThrows(IllegalArgumentException::class.java) { EvidenceLog(owner).replace(blank) }
+        val secondPiece = response.copy(source = raw.copy(stamp = Stamp()), text = "再标出夹角")
+        val steps = record.copy(answers = listOf(response, secondPiece))
+        assertEquals("先定方向\n再标出夹角", steps.submitted)
+        assertEquals(steps, Attempt.read(steps.encode()))
+    }
+
     @Test fun onlyOriginalLessonsCountAndHiddenSectionsStayOutOfScope() {
         val log = EvidenceLog(owner).replace(record)
         val plan = lesson.copy(kind = LessonKind.PLAN)

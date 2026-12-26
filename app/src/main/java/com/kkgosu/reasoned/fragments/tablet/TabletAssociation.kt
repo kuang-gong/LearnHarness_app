@@ -4,9 +4,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT as WRAP
 import android.widget.AdapterView
 import android.widget.CheckBox
-import android.widget.LinearLayout
 import android.widget.Spinner
-import com.kkgosu.reasoned.R
 
 internal fun TabletViews.tick(text: String, initial: Boolean, update: (Boolean) -> Unit) = CheckBox(ctx).apply {
     setText(text)

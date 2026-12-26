@@ -688,6 +688,7 @@ class TabletJourneyTest {
                 ui.click("返回")
                 ui.click("对照作答")
                 ui.expect("共 2 次作答")
+                ui.expect("看重力在斜面方向的投影")
                 ui.click("查看原作答")
                 ui.expect("沿斜面分解重力")
                 ui.click("解除关联")
@@ -720,7 +721,17 @@ class TabletJourneyTest {
                         ui.expectMaterial("我的教材 · 第 1 页")
                         ui.click("讲解")
                         ui.write("仅保留在对话的问题")
-                        ui.click("笔记")
+                        ui.onActivity { activity ->
+                            val input = activity.window.decorView.visibleViews().filterIsInstance<EditText>().single()
+                            input.requestFocus()
+                            val time = SystemClock.uptimeMillis()
+                            val shortcut = KeyEvent(time, time, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_N, 0,
+                                KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
+                            android.view.inputmethod.BaseInputConnection.setComposingSpans(input.text)
+                            assertTrue(!activity.onKeyShortcut(KeyEvent.KEYCODE_N, shortcut))
+                            android.view.inputmethod.BaseInputConnection.removeComposingSpans(input.text)
+                            assertTrue(activity.dispatchKeyShortcutEvent(shortcut))
+                        }
                         ui.writeField("笔记标题", "两次记录")
                         ui.writeField("写下你的想法", "第一次记录")
                         ui.click("笔记选项")

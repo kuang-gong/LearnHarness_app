@@ -4,10 +4,7 @@ import android.graphics.Color
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT as MATCH
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT as WRAP
-import android.widget.CheckBox
-import android.widget.LinearLayout
 import com.kkgosu.reasoned.R
 
 internal val TabletViews.ocean get() = tone("#355F8D", "#ADD1FC")
@@ -104,7 +101,7 @@ internal fun TabletViews.assessment(page: StudyPage? = null): View {
         }
         if (issues.isNotEmpty()) {
             put(label("待核对   ·   ${issues.size} 条", 16, true, caution), top = 18)
-            for (a in issues) put(entry(a.title.take(70), R.drawable.pad_ic_file,
+            for (a in issues) put(entry((a.question?.text ?: a.ownQuestion.ifBlank { a.submitted }).take(70), R.drawable.pad_ic_file,
                 if (a.skills.isEmpty()) "待重新关联" else "来源已失效，未计入有效作答") {
                 study.open(StudyPage(Panel.OBSERVATION, a.skills.firstOrNull()?.name.orEmpty(), a.id))
             })
@@ -303,9 +300,15 @@ internal fun TabletViews.compareAttempts(page: StudyPage): View {
         put(label("我的作答", 15, true, ocean), top = 16)
         put(readable(attempt.submitted, null), top = 6)
         put(label("个人标记  ·  " + attempt.mark.label, 15, true, if (attempt.hasHelp) caution else leaf), top = 18)
-        put(label(if (attempt.hasHelp) "留有求助记录" else "未记录求助，无法据此判断是否独立完成", 15), top = 6)
+        if (attempt.conflict) put(label("个人标记与求助记录不一致，请核对。", 15, true, caution), top = 6)
+        if (attempt.hasHelp) {
+            put(label("收到的帮助", 15, true, ocean), top = 13)
+            if (attempt.isLocal) put(readable(attempt.ownHelp, null, 16), top = 6)
+            else attempt.help.forEach { put(readable(it.text, null, 16), top = 6) }
+        } else put(label("未记录求助，无法据此判断是否独立完成", 15), top = 6)
+        put(label("分项反馈", 15, true, ocean), top = 13)
         val result = attempt.feedback?.takeIf { skill in attempt.feedbackSkills }
-        put(label(result?.text ?: "尚无本项反馈", 16, color = muted), top = 13)
+        put(label(result?.text ?: "尚无本项反馈", 16, color = muted), top = 6)
         put(link("查看原作答") { study.open(StudyPage(Panel.OBSERVATION, skill.name, attempt.id)) }, WRAP, top = 12)
     }
     val l = (page.filter - 1).takeIf { it in list.indices } ?: list.lastIndex - 1

@@ -36,20 +36,25 @@ internal data class Attempt(
     val isLocal get() = answers.isEmpty()
     val pieces get() = answers + help + listOfNotNull(question, feedback)
     val date get() = if (isLocal) recorded else answers.maxOfOrNull { it.source.stamp.time } ?: 0
-    val title get() = question?.text ?: ownQuestion.ifBlank { answers.firstOrNull()?.text ?: "本机练习" }
+    val title get() = question?.text ?: ownQuestion.ifBlank { "未关联原题" }
     val submitted get() = if (isLocal) ownAnswer else answers.joinToString("\n") { it.text }
     val hasHelp get() = help.isNotEmpty() || ownHelp.isNotBlank()
     val conflict get() = mark == PersonalMark.INDEPENDENT && hasHelp
+    private val missingAnswer get() = submitted.trim().trimEnd('。', '.', '！', '!').trim() in
+        listOf("不知道", "跳过", "未作答", "我不知道")
     val graded get() = feedback != null && feedbackSkills.isNotEmpty()
     fun verified(resolve: (Source) -> String?) = pieces.all { resolve(it.source) == it.text }
     fun eligible(resolve: (Source) -> String?) = kind == RecordKind.ANSWER && skills.isNotEmpty() &&
-        submitted.isNotBlank() && verified(resolve)
+        submitted.isNotBlank() && !missingAnswer && verified(resolve)
     fun unlink(skill: Skill): Attempt {
         return copy(skills = skills - skill, feedbackSkills = feedbackSkills - skill)
     }
     fun validate(owner: String, disconnected: Boolean = false) {
         require(disconnected || skills.isNotEmpty()) { "请选择至少一个观察维度" }
         require(submitted.isNotBlank()) { "请核对作答内容" }
+        require(!missingAnswer || kind != RecordKind.ANSWER) {
+            if (isLocal) "请填写具体作答，或稍后继续练习" else "请将这条记录归为「不知道」或「跳过」"
+        }
         require(skills.containsAll(feedbackSkills) && (feedback != null || feedbackSkills.isEmpty())) {
             "请核对反馈原文和适用维度"
         }
@@ -63,8 +68,6 @@ internal data class Attempt(
             require(pieces.all { it.source.owner == owner && it.source.page != null && it.text.isNotBlank() }) {
                 "只可关联同一本教材的原消息"
             }
-            require(answers.none { it.text.trim() in listOf("不知道", "跳过", "未作答", "我不知道") } ||
-                kind != RecordKind.ANSWER) { "请将这条记录归为「不知道」或「跳过」" }
         }
     }
     fun encode() = JSONObject().put("id", id).put("section", section).put("kind", kind.name)
