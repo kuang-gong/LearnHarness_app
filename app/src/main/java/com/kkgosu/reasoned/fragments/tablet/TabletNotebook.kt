@@ -14,7 +14,9 @@ internal enum class Screen(val title: String) {
 internal data class ThreadText(
     var draft: String = "",
     val turns: MutableList<Pair<String, String>> = mutableListOf(),
-    var explanation: String = ""
+    var explanation: String = "",
+    val stamps: MutableList<Stamp> = mutableListOf(),
+    var explained: Stamp? = null
 )
 
 /** Bounded local history, deliberately separate from graded sessions and the knowledge database. */
@@ -51,15 +53,32 @@ internal class TabletNotebook(context: Context) {
     fun name(task: Task): String? = prefs.getString("name.$task", null)
     fun staging(): File = File.createTempFile("material-", ".bin", dir)
 
-    fun replace(task: Task, file: File?, name: String? = null) {
+    fun replace(task: Task, file: File?, name: String? = null, keepNote: Boolean = true,
+                expectedRevision: String? = null, expectedFile: String? = null) = synchronized(prefs) {
         val old = file(task)
-        val editor = prefs.edit().putString("file.$task", file?.name).putString("name.$task", name)
-        if (task == Task.PAGE) editor.remove("page") else editor.remove("level")
+        if (expectedFile != null && old?.name.orEmpty() != expectedFile) throw ChangedRecord()
+        if (file != null && !file.isFile) throw SaveFailed()
+        val owner = ownerFor(if (task == Task.PAGE) "book.1" else "photo.current")
+        val note = owner?.let(::readNote)
+        if (expectedRevision != null && note?.revision.orEmpty() != expectedRevision) throw ChangedRecord()
         val prefix = if (task == Task.PAGE) "book." else "photo."
-        for (key in prefs.all.keys) if (key.startsWith(prefix)) editor.remove(key)
-        editor.putString("recent", recent().filterNot { it.startsWith(prefix) }.joinToString(","))
-        editor.apply()
+        val changes = mutableMapOf<String, Any?>(
+            "file.$task" to file?.name, "name.$task" to name,
+            (if (task == Task.PAGE) "page" else "level") to null,
+            "recent" to recent().filterNot { it.startsWith(prefix) }.joinToString(",")
+        )
+        for (key in prefs.all.keys) if (key.startsWith(prefix)) changes[key] = null
+        if (note != null) {
+            changes[NOTE_KEY + owner] = null
+            changes[CURSOR_KEY + owner] = null
+            if (keepNote) {
+                val kept = note.detach().stamped()
+                changes[NOTE_KEY + kept.owner] = kept.encode()
+            }
+        }
+        prefs.commitRecords(changes)
         if (old != file) old?.delete()
+        Unit
     }
 
     fun lastMaterial(): Task? {
@@ -86,12 +105,21 @@ internal class TabletNotebook(context: Context) {
     fun load(id: String): ThreadText {
         val text = ThreadText(prefs.getString("$id.draft", "").orEmpty(),
             explanation = prefs.getString("$id.explanation", "").orEmpty())
-        val stored = prefs.getString("$id.turns", null) ?: return text
-        runCatching {
+        val stored = prefs.getString("$id.turns", null)
+        var migrateTurns = false
+        if (text.explanation.isNotEmpty()) {
+            text.explained = prefs.getString("$id.explained", null)
+                ?.let { Stamp.read(JSONArray(it)) } ?: Stamp(time = 0).also {
+                prefs.edit().putString("$id.explained", it.encode().toString()).apply()
+            }
+        }
+        if (stored != null) runCatching {
             val list = JSONArray(stored)
             for (i in 0 until list.length()) list.getJSONArray(i).let {
                 text.turns.add(it.getString(0) to it.getString(1))
+                text.stamps.add(Stamp.read(it.optJSONArray(2)) ?: Stamp(time = 0).also { migrateTurns = true })
             }
+            if (migrateTurns) prefs.edit().putString("$id.turns", encode(text)).apply()
         }
         return text
     }
@@ -105,22 +133,32 @@ internal class TabletNotebook(context: Context) {
 
     private fun markRecent(editor: android.content.SharedPreferences.Editor, id: String) {
         val next = listOf(id) + recent().filterNot { it == id }
-        for (old in next.drop(40)) editor.remove("$old.turns").remove("$old.explanation").remove("$old.updated")
+        for (old in next.drop(40)) editor.remove("$old.turns").remove("$old.explanation")
+            .remove("$old.explained").remove("$old.updated")
         editor.putLong("$id.updated", System.currentTimeMillis())
         editor.putString("recent", next.take(40).joinToString(","))
     }
 
     fun save(id: String, text: ThreadText) {
+        while (text.stamps.size < text.turns.size) text.stamps.add(Stamp())
+        while (text.turns.size > 8) { text.turns.removeAt(0); text.stamps.removeAt(0) }
+        if (text.explanation.isBlank()) text.explained = null
+        else if (text.explained == null || prefs.getString("$id.explanation", null) != text.explanation)
+            text.explained = Stamp()
         val editor = prefs.edit()
             .putString("$id.turns", encode(text))
             .putString("$id.explanation", text.explanation.ifEmpty { null })
+            .putString("$id.explained", text.explained?.encode()?.toString())
             .putString("$id.draft", text.draft.ifEmpty { null })
         markRecent(editor, id)
         editor.apply()
     }
 
     private fun encode(text: ThreadText) = JSONArray().also { list ->
-        for ((question, answer) in text.turns.takeLast(8)) list.put(JSONArray().put(question).put(answer))
+        for (i in maxOf(0, text.turns.size - 8) until text.turns.size) {
+            val (question, answer) = text.turns[i]
+            list.put(JSONArray().put(question).put(answer).put((text.stamps.getOrNull(i) ?: Stamp(time = 0)).encode()))
+        }
     }.toString()
 
     fun recent(): List<String> = prefs.getString("recent", "").orEmpty().split(',').filter { it.isNotEmpty() }
@@ -147,7 +185,7 @@ internal class TabletNotebook(context: Context) {
                 if (id.startsWith("example.")) text.turns.firstOrNull()?.let { (q, a) ->
                     val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
                         .digest("$q\n$a".toByteArray()).joinToString("") { "%02x".format(it) }
-                    if (fingerprint in seeds) text.turns.removeAt(0)
+                    if (fingerprint in seeds) { text.turns.removeAt(0); text.stamps.removeAt(0) }
                 }
                 if (text.draft.isEmpty() && text.turns.isEmpty()) continue
                 val key = newChat()
@@ -162,12 +200,15 @@ internal class TabletNotebook(context: Context) {
             .putBoolean("personalOnly", true).apply()
     }
 
-    fun clear() {
-        val editor = prefs.edit()
-        for (key in prefs.all.keys) if (key != "dark" && key != "large") editor.remove(key)
-        editor.apply()
+    fun clear(includeIndependent: Boolean = false) = synchronized(prefs) {
+        val keys = prefs.all.keys.filterNot {
+            it == "dark" || it == "large" || (!includeIndependent &&
+                (it.startsWith(NOTE_KEY + "independent.") || it.startsWith(CURSOR_KEY + "independent.")))
+        }
+        prefs.commitRecords(keys.associateWith { null })
         dir.listFiles()?.forEach {
             if (it.isFile && it.name.startsWith("material-") && it.name.endsWith(".bin")) it.delete()
         }
+        Unit
     }
 }
