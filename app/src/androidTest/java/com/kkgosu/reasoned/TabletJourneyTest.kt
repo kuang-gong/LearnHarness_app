@@ -32,6 +32,7 @@ import com.kkgosu.reasoned.fragments.tablet.Section
 import com.kkgosu.reasoned.fragments.tablet.Skill
 import com.kkgosu.reasoned.fragments.tablet.evidence
 import com.kkgosu.reasoned.fragments.tablet.saveIndex
+import com.kkgosu.reasoned.fragments.tablet.writeNote
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -291,13 +292,18 @@ class TabletJourneyTest {
         }
     }
 
-    private fun withLocalMaterials(run: (TabletNotebook) -> Unit) {
+    private fun withLocalMaterials(export: File? = null, run: (TabletNotebook) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val dir = File(app.cacheDir, "m0-photo").apply { mkdirs() }
         val pdf = File.createTempFile("test-tablet-", ".pdf", dir)
         val photo = File.createTempFile("test-tablet-", ".jpg", dir)
         val files = object : Instrumentation.ActivityMonitor() {
             override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action == Intent.ACTION_CREATE_DOCUMENT && export != null) {
+                    assertTrue(intent.type == "text/markdown" && intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false))
+                    val uri = FileProvider.getUriForFile(app, app.packageName + ".probe", export)
+                    return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri))
+                }
                 if (intent.action != Intent.ACTION_OPEN_DOCUMENT) return null
                 assertTrue(intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false))
                 val file = when (intent.type) {
@@ -528,6 +534,12 @@ class TabletJourneyTest {
                     }
                     ui.click("回到当前")
                     ui.click("打开 PDF")
+                    dialogAction("使用新教材", "取消")
+                    ui.onScreen("Prior note is retained when replacement is cancelled") {
+                        filterIsInstance<EditText>().any { it.text.toString() == "以后先画图" }
+                    }
+                    assertTrue(notebook.page == 2 && !notebook.notes().single().independent)
+                    ui.click("打开 PDF")
                     dialogAction("使用新教材", "替换并保留笔记")
                     ui.expectMaterial("我的教材 · 第 1 页")
                     assertTrue(notebook.notes().single().independent)
@@ -692,5 +704,49 @@ class TabletJourneyTest {
                 ui.expectDraft("待核对的问题")
             }
         }
+    }
+
+    @Test fun exportOnlyTheNoteAndKeepBothEditsAfterConflictAndRotation() {
+        assumeTrue(app.resources.configuration.smallestScreenWidthDp >= 600 && app.packageName.endsWith(".debug"))
+        val folder = File(app.cacheDir, "m0-photo").apply { mkdirs() }
+        val target = File.createTempFile("export-test-", ".md", folder)
+        try {
+            withLocalMaterials(target) { notebook ->
+                notebook.clear(true)
+                try {
+                    ActivityScenario.launch(MainActivity::class.java).use { ui ->
+                        ui.click("打开 PDF")
+                        dialogAction("使用新教材", "使用教材")
+                        ui.expectMaterial("我的教材 · 第 1 页")
+                        ui.click("讲解")
+                        ui.write("仅保留在对话的问题")
+                        ui.click("笔记")
+                        ui.writeField("笔记标题", "两次记录")
+                        ui.writeField("写下你的想法", "第一次记录")
+                        ui.click("笔记选项")
+                        dialogAction("笔记选项", "导出 Markdown 文件")
+                        await("Markdown reaches the selected file") { target.readText().contains("第一次记录") }
+                        assertTrue(target.readText().startsWith("# 两次记录"))
+                        assertTrue(!target.readText().contains("仅保留在对话"))
+                        val first = notebook.notes().single()
+                        notebook.writeNote(first.copy(body = "另一个窗口的新内容"))
+                        ui.writeField("写下你的想法", "本窗口的改动")
+                        ui.expect("未保存")
+                        ui.recreate()
+                        ui.onScreen("The conflicting draft survives a window change") {
+                            filterIsInstance<EditText>().any { it.text.toString() == "本窗口的改动" }
+                        }
+                        ui.click("讲解")
+                        dialogAction("这份笔记已有更新", "处理草稿")
+                        dialogAction("保护当前草稿", "另存为独立笔记")
+                        await("The original and the separate note both survive") { notebook.notes().size == 2 }
+                        assertTrue(notebook.notes().single { it.independent }.body == "本窗口的改动")
+                        assertTrue(notebook.notes().single { !it.independent }.body == "另一个窗口的新内容")
+                        ui.click("讲解")
+                        ui.expectDraft("仅保留在对话的问题")
+                    }
+                } finally { notebook.clear(true) }
+            }
+        } finally { target.delete() }
     }
 }

@@ -434,7 +434,8 @@ class TabletFragment : AppKitFragment() {
         val prefix = if (mode == Task.PAGE) "book." else "photo."
         val keys = book.prefs.all.keys.filter { it.startsWith(prefix) }
         val turns = keys.filter { it.endsWith(".turns") }.sumOf { book.load(it.removeSuffix(".turns")).turns.size }
-        val drafts = keys.count { it.endsWith(".draft") }
+        val drafts = keys.count { it.endsWith(".draft") } +
+            keys.filter { it.startsWith("book.practice.") }.map { it.substringBeforeLast('.') }.distinct().size
         val warning = if (previous) "旧$material   ·   ${book.name(mode) ?: "本机副本"}\n" +
             "将移除旧副本、$turns 轮问答和 $drafts 条草稿。原文件不受影响。"
             else "将${material}保存在本机，不会自动发送。"

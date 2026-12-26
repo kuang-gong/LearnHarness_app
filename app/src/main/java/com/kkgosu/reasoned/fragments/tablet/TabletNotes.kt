@@ -140,7 +140,7 @@ internal fun TabletFragment.clip(source: Source, text: String, start: Int) {
                     } catch (_: Exception) { toast("笔记已变动，请在笔记中核对") }
                 }
                 option("查看") {
-                    study.noteScroll = Int.MAX_VALUE
+                    study.noteAnchor = entry.id
                     if (screen == Screen.TALK || study.page != null)
                         study.open(StudyPage(Panel.DOCUMENT, owner, entry.id))
                     else study.showTab(StudyTab.NOTE)
@@ -233,7 +233,7 @@ internal fun TabletViews.notePanel(owner: String): View {
             })
         }
         content.put(excerpt, top = 21)
-        if (quote.id == panel?.item) anchor = excerpt
+        if (quote.id == (panel?.item ?: study.noteAnchor)) anchor = excerpt
         if (panel?.query?.isNotBlank() == true && quote.text.contains(panel.query, true) && anchor == null) anchor = excerpt
     }
     content.space(14)
@@ -263,6 +263,7 @@ internal fun TabletViews.notePanel(owner: String): View {
     scroll.post {
         if (scroll.isAttachedToWindow) {
             anchor?.let { scroll.scrollTo(0, it.top) }
+            if (panel == null) study.noteAnchor = null
             if (study.noteFocus) { study.noteFocus = false; input.requestFocus() }
         }
     }

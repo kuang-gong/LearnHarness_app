@@ -71,6 +71,8 @@ internal class TabletStudy(val host: TabletFragment) {
     var coverageFilter = 0
     var assessmentScroll = 0
     var noteScroll = 0
+    var noteAnchor: String? = null
+    private var recoveryId: String? = null
     var noteFocus = false
     var exportOwner: String? = null
     var exportDraft: StudyNote? = null
@@ -176,6 +178,9 @@ internal class TabletStudy(val host: TabletFragment) {
         message = null
         note = null
         noteScroll = 0
+        noteAnchor = null
+        recoveryId?.let { NoteEditor.forget(it) }
+        recoveryId = null
         chapter = ""; coverageFilter = 0; assessmentScroll = 0
         noteFocus = false
         stack.clear()
@@ -183,7 +188,11 @@ internal class TabletStudy(val host: TabletFragment) {
     }
 
     fun save(out: Bundle) {
-        note?.saveNow()
+        // Keep conflicting text out of the system state bundle. Rotation must not
+        // silently replace a failed edit with a newer copy from another window.
+        recoveryId?.let { NoteEditor.forget(it) }
+        recoveryId = note?.takeUnless { it.saveNow() }?.retain()
+        out.putString("noteRecovery", recoveryId)
         pendingIndex?.let {
             book.prefs.edit().putString("book.pendingIndex", it.encode()).apply()
             out.putBoolean("pendingIndex", true)
@@ -198,6 +207,7 @@ internal class TabletStudy(val host: TabletFragment) {
     }
 
     fun restore(saved: Bundle) {
+        saved.getString("noteRecovery")?.let { note = NoteEditor.recover(host, it) }
         if (saved.getBoolean("pendingIndex")) {
             pendingIndex = book.prefs.getString("book.pendingIndex", null)?.let(Syllabus::read)
                 ?.takeIf { it.owner == book.ownerFor("book.1") }
@@ -225,6 +235,26 @@ internal class NoteEditor(private val host: TabletFragment, initial: StudyNote) 
         private set
     var status: TextView? = null
     val dirty get() = value != base
+
+    // Only unsaved conflicts are retained, never an Activity, view, or service.
+    // A process stop can still lose text that the device could not write.
+    private data class Draft(val base: StudyNote, val edited: StudyNote, val conflict: Boolean)
+    companion object {
+        private val drafts = linkedMapOf<String, Draft>()
+        fun forget(id: String) { drafts.remove(id) }
+        fun recover(host: TabletFragment, id: String): NoteEditor? {
+            val draft = drafts.remove(id) ?: return null
+            return NoteEditor(host, draft.base).apply {
+                value = draft.edited
+                error = if (draft.conflict) ChangedRecord() else SaveFailed()
+            }
+        }
+    }
+
+    fun retain(): String {
+        if (drafts.size >= 4) drafts.remove(drafts.keys.first())
+        return newRecordId().also { drafts[it] = Draft(base, value, error is ChangedRecord) }
+    }
 
     private val gate = Any()
     private var disk = initial
