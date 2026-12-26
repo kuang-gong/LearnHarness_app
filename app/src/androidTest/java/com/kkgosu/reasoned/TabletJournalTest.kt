@@ -75,4 +75,38 @@ class TabletJournalTest {
         book.writeNote(c, remove = true)
         assertTrue(book.notes().isEmpty())
     }
+
+    @Test fun lastReadPageAndVerifiedLinksBelongOnlyToTheCurrentCopy() = isolated { book ->
+        book.replace(Task.PAGE, book.staging(), "力学.pdf")
+        book.page = 3
+        book.save("book.3", ThreadText(turns = mutableListOf("沿斜面" to "留意正方向"), explanation = "原始讲解"))
+        book.calibrate(1)
+        val section = Section("力学", "投影", 2, 5)
+        val lesson = Lesson(section.id, "方向", LessonKind.LESSON,
+            book.passages("book.3").first().source, listOf(2, 3))
+        val index = book.saveIndex(book.index().copy(sections = listOf(section), lessons = listOf(lesson)), 6)
+        book.prefs.edit().putInt("book.directory.filter", 1).apply()
+        book.page = 6
+        book.opened(Task.PAGE)
+        assertEquals(3, book.resumePage(section, lesson))
+        assertEquals(1, book.printed(3))
+        val attempt = Attempt(section.id, setOf(Skill.C), PersonalMark.NONE,
+            listOf(EvidenceText(book.passages("book.3")[1].source, "沿斜面")))
+        val saved = book.saveEvidence(book.evidence().replace(attempt), index)
+        assertTrue(attempt.eligible(book::resolve))
+        assertThrows(ChangedRecord::class.java) { book.saveEvidence(saved.copy(revision = ""), index) }
+        val next = book.saveIndex(index.copy(edition = "上"), 6)
+        assertThrows(ChangedRecord::class.java) { book.saveEvidence(saved, index) }
+        repeat(8) { book.save("book.3", book.load("book.3").apply { turns.add("另一个问题" to "回答") }) }
+        assertFalse(book.evidence().records.single().eligible(book::resolve))
+        assertTrue(chapterCoverage(next, book.evidence(), section.chapter, book::resolve).attempted.isEmpty())
+        assertEquals("沿斜面", book.evidence().records.single().submitted)
+        book.replace(Task.PAGE, book.staging(), "力学.pdf")
+        assertTrue(book.index().sections.isEmpty())
+        assertTrue(book.evidence().records.isEmpty())
+        assertFalse(book.prefs.contains("book.directory.filter"))
+        assertNull(book.printed(3))
+        assertThrows(ChangedRecord::class.java) { book.saveIndex(next, 6) }
+        assertThrows(ChangedRecord::class.java) { book.saveEvidence(saved, next) }
+    }
 }

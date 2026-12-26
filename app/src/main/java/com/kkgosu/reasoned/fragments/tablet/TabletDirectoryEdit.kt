@@ -8,6 +8,7 @@ import com.kkgosu.reasoned.R
 import com.kkgosu.reasoned.controllers.StudyProbe.Task
 
 internal fun TabletViews.sectionForm(index: Syllabus, old: Section? = null, defaultChapter: String? = null) {
+    val bookName = field("书名（可选）", index.title.ifEmpty { store.name(Task.PAGE).orEmpty().removeSuffix(".pdf") })
     val edition = field("版次或卷次（可选）", index.edition)
     val chapter = field("章名", old?.chapter ?: defaultChapter ?: index.sections.lastOrNull()?.chapter.orEmpty())
     val title = field("小节名", old?.title.orEmpty())
@@ -17,6 +18,7 @@ internal fun TabletViews.sectionForm(index: Syllabus, old: Section? = null, defa
     last.inputType = InputType.TYPE_CLASS_NUMBER
     val box = column().apply {
         put(label(store.name(Task.PAGE) ?: "我的教材", 15, true, leaf))
+        put(bookName, top = 9)
         put(edition, top = 9)
         put(chapter, top = 10)
         put(title, top = 10)
@@ -29,7 +31,18 @@ internal fun TabletViews.sectionForm(index: Syllabus, old: Section? = null, defa
         val offset = store.printed(host.pageNumber)?.let { "书页 $it 对应 PDF ${host.pageNumber}。" }.orEmpty()
         put(label(offset + "页码不确定时可同时留空。相邻小节可共用一页。", 14, color = muted))
     }
-    form(if (old == null) "添加小节" else "修改小节", box, "保存小节") {
+    val preview = host.preview
+    val fields = if (wide && preview != null) row().apply {
+        grow(column().apply {
+            put(label("对照教材   ·   PDF " + host.pageNumber, 16, true, leaf))
+            put(TabletPaper(this@sectionForm, preview.bitmap, "book.section." + host.pageNumber, true).apply {
+                panOnly = true
+            }, h = dp(385), top = 10)
+        })
+        space(22)
+        grow(box)
+    } else box
+    val editor = form(if (old == null) "添加小节" else "修改小节", fields, "保存小节") {
         val start = first.text.toString()
         val end = last.text.toString()
         require(start.isBlank() == end.isBlank()) { "请同时填写起始页和结束页，或同时留空" }
@@ -39,11 +52,12 @@ internal fun TabletViews.sectionForm(index: Syllabus, old: Section? = null, defa
             last = if (end.isEmpty()) 0 else end.toIntOrNull() ?: -1)
         require(start.isEmpty() || item.first > 0 && item.last > 0) { "PDF 页码从 1 开始" }
         require(index.sections.none { it.id != item.id && it.label == item.label }) { "本章已经有同名小节，请核对" }
-        val next = index.copy(edition = edition.text.toString().trim(),
+        val next = index.copy(title = bookName.text.toString().trim(), edition = edition.text.toString().trim(),
             sections = index.sections.replaceOrAppend(item) { it.id == item.id })
         saveOrPreview(next)
         host.render()
     }
+    if (fields !== box) editor.window?.setLayout(dp(minOf(920, windowDp - 52)), WRAP)
 }
 
 private fun TabletViews.saveOrPreview(index: Syllabus) {

@@ -13,7 +13,7 @@ class TabletSyllabusTest {
     @Test fun physicalPageCanHaveSeveralLessonsAndNeedsSectionDisambiguation() {
         val a = Lesson(first.id, "正方向", LessonKind.LESSON, src, listOf(3, 4))
         val b = Lesson(second.id, "正方向", LessonKind.EXTRA, src.copy(stamp = Stamp()), listOf(4))
-        val index = Syllabus(owner, listOf(first, second), listOf(a, b))
+        val index = Syllabus(owner, listOf(first, second), listOf(a, b), edition = "上卷", title = "力学")
         index.validate(8)
         assertEquals(index, Syllabus.read(index.encode()))
         assertNull(index.current(4))

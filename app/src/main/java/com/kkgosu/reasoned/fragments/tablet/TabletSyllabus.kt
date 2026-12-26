@@ -46,7 +46,7 @@ internal data class Lesson(
 
 internal data class Syllabus(
     val owner: String, val sections: List<Section> = emptyList(), val lessons: List<Lesson> = emptyList(),
-    val edition: String = "", val revision: String = ""
+    val edition: String = "", val revision: String = "", val title: String = ""
 ) {
     fun find(id: String) = sections.firstOrNull { it.id == id }
     fun visible() = sections.filterNot { it.hidden }
@@ -83,7 +83,7 @@ internal data class Syllabus(
                     lesson.written.isEmpty()) { "请核对原讲解或填写计划正文" }
         }
     }
-    fun encode() = JSONObject().put("owner", owner).put("edition", edition).put("revision", revision)
+    fun encode() = JSONObject().put("owner", owner).put("edition", edition).put("revision", revision).put("title", title)
         .put("sections", JSONArray().also { a -> sections.forEach { a.put(it.encode()) } })
         .put("lessons", JSONArray().also { a -> lessons.forEach { a.put(it.encode()) } }).toString()
 
@@ -93,7 +93,7 @@ internal data class Syllabus(
             val s = o.getJSONArray("sections")
             val l = o.getJSONArray("lessons")
             return Syllabus(o.getString("owner"), List(s.length()) { Section.read(s.getJSONArray(it)) },
-                List(l.length()) { Lesson.read(l.getJSONObject(it)) }, o.getString("edition"), o.getString("revision"))
+                List(l.length()) { Lesson.read(l.getJSONObject(it)) }, o.getString("edition"), o.getString("revision"), o.optString("title"))
         }
     }
 }
@@ -129,6 +129,18 @@ internal fun TabletNotebook.saveIndex(next: Syllabus, count: Int): Syllabus = sy
     val saved = next.copy(revision = newRecordId())
     prefs.commitRecords(mapOf("book.index" to saved.encode()))
     saved
+}
+
+// Previewing history never updates these timestamps. Continue at the last page actually
+// read in the section, even if the last visited page is in a different chapter.
+internal fun TabletNotebook.resumePage(section: Section, lesson: Lesson): Int? {
+    if (section.contains(page)) return page
+    val latest = prefs.all.asSequence().mapNotNull { (key, value) ->
+        if (!key.startsWith("book.") || !key.endsWith(".updated") || value !is Long) return@mapNotNull null
+        val n = key.removePrefix("book.").removeSuffix(".updated").toIntOrNull() ?: return@mapNotNull null
+        if (section.contains(n)) n to value else null
+    }.maxByOrNull { it.second }
+    return latest?.first ?: lesson.pages.firstOrNull() ?: section.first.takeIf { it > 0 }
 }
 
 internal fun TabletNotebook.originalText(lesson: Lesson) =

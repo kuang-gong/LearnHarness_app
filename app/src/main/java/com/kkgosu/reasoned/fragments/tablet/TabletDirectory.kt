@@ -86,6 +86,11 @@ internal fun TabletViews.directory(page: StudyPage): View {
     }
     val tree = column().apply {
         inset(11, 6)
+        val bookLabel = listOf(index.title, index.edition).filter { it.isNotBlank() }.joinToString("  ·  ")
+        if (bookLabel.isNotEmpty()) {
+            put(label(bookLabel, 15, true, muted).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+            space(10)
+        }
         if (visible.isEmpty()) {
             put(label(if (index.sections.isEmpty()) "还没有章节目录" else "小节都已隐藏", 20, true), top = 14)
             put(label("对照自己的 PDF 手动填写章节，随后可从已有讲解中选择要关联的原文。", 16, color = muted), top = 14)
@@ -237,8 +242,7 @@ private fun TabletViews.lessonDetail(index: Syllabus, entry: Lesson, page: Study
                 }
             }
             put(button("继续本节", true) {
-                val n = if (section.contains(host.pageNumber)) host.pageNumber
-                    else entry.pages.firstOrNull() ?: section.first.takeIf { it > 0 }
+                val n = store.resumePage(section, entry)
                 if (n == null) host.toast("请先核对本节页码")
                 else { study.close(true); if (host.pageNumber != n) host.page(n) }
             }, WRAP)
@@ -257,7 +261,7 @@ internal fun TabletViews.pageLessons(n: Int, page: StudyPage? = null): View {
     val list = index.onPage(n)
     val body = column().apply {
         put(label("本页讲解", 19, true), top = 10)
-        put(label("PDF $n   ·   共 ${list.size} 条", 15, color = muted), top = 8)
+        put(label(store.printed(n)?.let { "书页 $it   ·   " }.orEmpty() + "PDF $n   ·   共 ${list.size} 条", 15, color = muted), top = 8)
         if (list.isEmpty()) put(label("还没有关联。选择一条已有讲解，核对原文和小节后即可关联。", 16, color = muted), top = 18)
         for (item in list) {
             val original = store.originalText(item)
