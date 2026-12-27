@@ -80,7 +80,7 @@ internal fun TabletViews.readable(original: String, ref: Source?, size: Int = te
         if (ref != null && ref.part != Part.LEARNER) {
             customSelectionActionModeCallback = object : ActionMode.Callback {
                 override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-                    menu.add(0, 3901, 0, "加入笔记").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                    menu.add(0, 3901, 0, "加入笔记").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
                     return true
                 }
                 override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false

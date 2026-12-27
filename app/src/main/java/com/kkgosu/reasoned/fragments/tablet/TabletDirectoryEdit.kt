@@ -25,8 +25,9 @@ internal fun TabletViews.sectionForm(index: Syllabus, old: Section? = null, defa
         put(label("PDF 起止页   ·   共 ${host.pageCount} 页", 15, true), top = 15)
         put(row().apply { grow(first); space(8); grow(last) }, top = 7)
         put(link("填入当前页 PDF ${host.pageNumber}") {
-            first.setText(host.pageNumber.toString())
-            last.setText(host.pageNumber.toString())
+            val number = ctx.getString(R.string.tablet_pdf_page_number, host.pageNumber)
+            first.setText(number)
+            last.setText(number)
         }, WRAP)
         val offset = store.printed(host.pageNumber)?.let { "书页 $it 对应 PDF ${host.pageNumber}。" }.orEmpty()
         put(label(offset + "页码不确定时可同时留空。相邻小节可共用一页。", 14, color = muted))

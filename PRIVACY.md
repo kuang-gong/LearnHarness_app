@@ -10,6 +10,25 @@ open. It keeps the on-device callback available for up to 150 seconds. Android m
 ongoing sign-in notification. It contains no account information, authorization URL or code.
 A retry ends the old attempt. There is no need to paste a callback URL or share it with anyone.
 
+## StudySteps tablet records
+
+The tablet keeps notes, selected quotations, PDF page links, chapter plans and practice records
+in private app storage. These features do not submit text to a model or update the course graph.
+A practice record can include the question, the answers you selected, help and feedback.
+The app retains those selections even if an older turn leaves recent history. It marks broken
+links as unverified and excludes the affected answers from coverage.
+
+Replacing a textbook removes its chapter data, practice records and drafts. Replacing a photo
+only affects that photo's material. When there is a note for the old material, the default
+choice keeps a separate copy of its text and quoted passages with source labels.
+The tablet's clear-records dialog lists independent notes separately and keeps them unless
+selected for removal. Deleting a note does not delete the original messages.
+
+Copy and Markdown export share the note title, text, quotations and labels with the clipboard
+or a location you choose. They exclude the full source documents, unrelated messages,
+connection settings and credentials. Review the text you included before sharing.
+Deleting an in-app note does not remove copies saved elsewhere.
+
 ## Stored on this device
 
 - Chats, drafts, submitted answers, confidence reports, learning plans, graph propositions/chains

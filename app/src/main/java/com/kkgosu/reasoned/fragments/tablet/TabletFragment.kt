@@ -546,7 +546,7 @@ class TabletFragment : AppKitFragment() {
         val notes = book.notes()
         val independent = notes.count { it.independent }
         val include = android.widget.CheckBox(activity).apply {
-            text = "同时删除 $independent 份独立笔记"
+            text = context.getString(R.string.tablet_delete_independent_notes, independent)
             setTextColor(controls().ink)
             minimumHeight = controls().dp(48)
         }
