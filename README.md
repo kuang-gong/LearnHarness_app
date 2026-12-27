@@ -1,12 +1,15 @@
 # StudySteps · Android
 
-[下载平板交互测试版 0.1.2](https://github.com/kuang-gong/LearnHarness_app/releases/download/v0.1.2-pad/StudySteps-0.1.2-pad.apk) ·
-[平板操作与验证说明](docs/Tablet-0.1.2.md) ·
-[GitHub 发布页](https://github.com/kuang-gong/LearnHarness_app/releases/tag/v0.1.2-pad)
+[下载平板测试版 0.1.3](https://github.com/kuang-gong/LearnHarness_app/releases/download/v0.1.3-pad/StudySteps-0.1.3-pad.apk) ·
+[图文操作指南](https://github.com/kuang-gong/LearnHarness_app/releases/download/v0.1.3-pad/StudySteps-0.1.3-pad-guide-zh-CN.html) ·
+[版本与验证说明](docs/Tablet-0.1.3.md) ·
+[GitHub 发布页](https://github.com/kuang-gong/LearnHarness_app/releases/tag/v0.1.3-pad)
 
-平板从自己的 PDF、题图或文字问题开始，不再显示预置内容。首页可继续上次学习，
-最近对话支持本机搜索。阅读时点页码可校准纸书页数，也可以框选一道题加入草稿。
-本地阅读不需要登录。联网提问前可核对服务、模型、附件和历史范围。手机继续使用 M0 首页。
+平板上打开自己的 PDF，点「笔记」记录想法或摘录讲解，点顶部「目录」核对章节和页码。
+「评估」按小节展示已关联的讲解、作答和分项反馈，支持本机自练和两次作答对照。
+
+这三个模块可以离线使用，无需登录。它们不会自动出题、批改或更新知识图谱。
+原有教材提问和分级提示仍需在发送前确认服务、模型与材料范围。手机继续使用 M0 首页。
 
 [M0 verification report and phone checklist](docs/M0-verification.md)
 
@@ -16,7 +19,7 @@ and evaluates [LearnHarness](https://github.com/amosblomqvist/learnharness) with
 [personal edition](https://github.com/XYyyyy7219/learnharness/tree/e850978a439ceeaef6f21771480e8011c812a644)
 as the teaching reference.
 
-Modified 2026-12-20 under [AGPL-3.0-only](LICENSE). Original notices and pinned
+Modified 2026-12-27 under [AGPL-3.0-only](LICENSE). Original notices and pinned
 instruction files are preserved. This build has its own application ID, OAuth display
 identity and data. It does not install upstream updates. Original documentation below
 describes the parent project. Its release links, delivery process and testing claims
